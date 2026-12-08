@@ -70,7 +70,7 @@ export default function StatusImageMaker() {
 
       {open && (
         <div className="mt-4 space-y-4">
-          <p className="text-sm text-ink/70">Generá una imagen con los turnos de martes a domingo para descargarla y subirla a tu estado de WhatsApp.</p>
+          <p className="text-sm text-ink/70">Generá una imagen con los turnos de martes a sabado para descargarla y subirla a tu estado de WhatsApp.</p>
 
           <div className="flex flex-wrap items-center gap-2">
             <button onClick={() => setWeek('this')} className={`${seg} ${week === 'this' ? 'bg-aqua text-white' : 'bg-foam'}`}>Esta semana</button>

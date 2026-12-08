@@ -35,12 +35,12 @@ export default async function Resultado({ searchParams }: { searchParams: Promis
 
   const title = failed ? 'No se pudo procesar el pago'
     : confirmed ? '¡Turno confirmado!'
-    : refund ? 'Recibimos tu pago, pero el horario ya no está disponible'
-    : 'Estamos confirmando tu pago';
+      : refund ? 'Recibimos tu pago, pero el horario ya no está disponible'
+        : 'Estamos confirmando tu pago';
   const text = failed
     ? 'No se cobró nada. Podés volver a intentarlo, pero el horario se libera a los 15 minutos.'
     : confirmed
-      ? `${appt!.pet_name} te espera el ${formatDateAR(appt!.appt_date)} a las ${String(appt!.appt_time).slice(0, 5)}.`
+      ? `Esperamos a ${appt!.pet_name} el ${formatDateAR(appt!.appt_date)} a las ${String(appt!.appt_time).slice(0, 5)}.`
       : refund
         ? 'Nos vamos a comunicar con vos para devolverte la seña o reprogramar el turno.'
         : 'Apenas Mercado Pago acredite la seña, el turno queda asignado. Si el pago está pendiente, puede demorar unos minutos.';

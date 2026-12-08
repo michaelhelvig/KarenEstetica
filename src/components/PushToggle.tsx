@@ -106,14 +106,14 @@ export default function PushToggle() {
       {state === 'off' && (
         <div className="space-y-2">
           <p className={note}>Recibí un aviso en este dispositivo cada vez que entre un turno nuevo.</p>
-          <button onClick={enable} disabled={busy} className={`${btn} bg-aqua text-white hover:bg-aqua-dark`}>🔔 Activar notificaciones</button>
+          <button onClick={enable} disabled={busy} className={`${btn} bg-rose text-white hover:bg-rose-dark`}>🔔 Activar notificaciones</button>
         </div>
       )}
       {state === 'on' && (
         <div className="space-y-2">
           <p className="text-sm font-semibold text-green-700">✓ Notificaciones activadas en este dispositivo</p>
           <div className="flex gap-2">
-            <button onClick={test} disabled={busy} className={`${btn} bg-aqua text-white hover:bg-aqua-dark`}>Enviar prueba</button>
+            <button onClick={test} disabled={busy} className={`${btn} bg-rose text-white hover:bg-rose-dark`}>Enviar prueba</button>
             <button onClick={disable} disabled={busy} className={`${btn} border-2 border-ink/15`}>Desactivar</button>
           </div>
         </div>

@@ -3,7 +3,7 @@ self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 
 const OFFLINE = `<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Sin conexión</title>
-<body style="font-family:system-ui,sans-serif;background:#EEF7F6;color:#0E2F3A;display:flex;min-height:100vh;align-items:center;justify-content:center;text-align:center;margin:0;padding:24px">
+<body style="font-family:system-ui,sans-serif;background:#FFF4F7;color:#3B2A33;display:flex;min-height:100vh;align-items:center;justify-content:center;text-align:center;margin:0;padding:24px">
 <div><h1 style="margin:0 0 8px">Sin conexión</h1><p>Necesitamos internet para mostrarte los turnos disponibles. Revisá tu conexión y volvé a abrir la app.</p></div></body></html>`;
 
 self.addEventListener('fetch', (event) => {

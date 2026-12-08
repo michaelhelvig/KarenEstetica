@@ -78,7 +78,7 @@ export default function Admin() {
       <form onSubmit={login} className="mt-6 space-y-3">
         <input type="password" autoFocus value={pwd} onChange={(e) => setPwd(e.target.value)} placeholder="Clave" className={`${input} w-full`} />
         {err && <p className="text-sm text-red-600">{err}</p>}
-        <button className="w-full rounded-xl bg-aqua py-3 font-display text-lg font-semibold text-white">Entrar</button>
+        <button className="w-full rounded-xl bg-rose py-3 font-display text-lg font-semibold text-white">Entrar</button>
       </form>
     </main>
   );
@@ -95,20 +95,20 @@ export default function Admin() {
   const dates = sel ? [sel] : Object.keys(byDate).sort();
 
   return (
-    <main className="mx-auto max-w-3xl space-y-10 p-5 sm:p-8">
+    <main className="mx-auto max-w-3xl space-y-10 p-5 pb-[calc(2.5rem+env(safe-area-inset-bottom))] sm:p-8">
       <div className="flex items-center justify-between">
         <h1 className="font-display text-3xl font-extrabold">Turnos</h1>
         <button onClick={async () => { await fetch('/api/admin/login', { method: 'DELETE' }); setAuth(false); }} className="text-sm underline">Salir</button>
       </div>
-      <InstallButton label="Instalar app de turnos" className="rounded-xl bg-aqua px-4 py-2.5 font-semibold text-white transition hover:bg-aqua-dark" />
+      <InstallButton label="Instalar app de turnos" className="rounded-xl bg-rose px-4 py-2.5 font-semibold text-white transition hover:bg-rose-dark" />
       <PushToggle />
 
       <section className="rounded-3xl bg-white p-4 shadow-sm sm:p-6">
         <div className="mb-3 flex items-center justify-between">
           <button type="button" onClick={() => shift(-1)} disabled={ym <= today.slice(0, 7)} aria-label="Mes anterior"
-            className="h-10 w-10 rounded-full bg-foam text-lg disabled:opacity-30">‹</button>
+            className="h-10 w-10 rounded-full bg-blush text-lg disabled:opacity-30">‹</button>
           <h2 className="font-display text-xl font-semibold">{MESES[m - 1]} {y}</h2>
-          <button type="button" onClick={() => shift(1)} aria-label="Mes siguiente" className="h-10 w-10 rounded-full bg-foam text-lg">›</button>
+          <button type="button" onClick={() => shift(1)} aria-label="Mes siguiente" className="h-10 w-10 rounded-full bg-blush text-lg">›</button>
         </div>
 
         <div className="grid grid-cols-7 gap-1.5 text-center text-sm">
@@ -121,13 +121,13 @@ export default function Admin() {
             const isBlocked = blockedSet.has(date);
             const refund = list.some((a) => a.status === 'refund_pending');
             const k = list.length;
-            // 1-2 turnos: turquesa | 3-4: amarillo | 5 o más: rojo
+            // 1-2 turnos: rosa | 3-4: amarillo | 5 o más: rojo
             const cls = isBlocked ? 'bg-ink/15 text-ink/40 line-through'
-              : k >= 5 ? 'bg-red-200 text-ink hover:bg-red-300'
+              : k >= 5 ? 'bg-red-400 text-white hover:bg-red-500'
                 : k >= 3 ? 'bg-yellow-200 text-ink hover:bg-yellow-300'
-                  : k >= 1 ? 'bg-aqua/20 text-ink hover:bg-aqua/30'
-                    : date < today ? 'text-ink/25' : 'bg-foam text-ink/70 hover:bg-aqua/10';
-            const badge = k >= 5 ? 'bg-red-600' : k >= 3 ? 'bg-yellow-700' : 'bg-aqua-dark';
+                  : k >= 1 ? 'bg-rose/20 text-ink hover:bg-rose/30'
+                    : date < today ? 'text-ink/25' : 'bg-blush text-ink/70 hover:bg-rose/10';
+            const badge = k >= 5 ? 'bg-red-600' : k >= 3 ? 'bg-yellow-700' : 'bg-rose-dark';
             return (
               <button key={date} type="button" onClick={() => setSel(sel === date ? null : date)}
                 aria-label={`${n} de ${MESES[m - 1]}: ${isBlocked ? 'cerrado' : `${list.length} turnos`}`}
@@ -142,6 +142,8 @@ export default function Admin() {
           })}
         </div>
       </section>
+
+      <StatusImageMaker />
 
       <section className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -177,7 +179,6 @@ export default function Admin() {
         ))}
       </section>
 
-      <StatusImageMaker />
 
       <section className="space-y-3">
         <h2 className="font-display text-2xl font-semibold">Días cerrados</h2>

@@ -5,10 +5,10 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        foam: '#EEF7F6',
-        ink: '#0E2F3A',
-        aqua: { DEFAULT: '#17A2A2', dark: '#0F7C7C' },
-        sun: { DEFAULT: '#FFB627', dark: '#E69F10' },
+        blush: '#FFF4F7', // fondo general (rosa muy clarito)
+        ink: '#3B2A33', // texto (ciruela oscuro, más cálido que el azul anterior)
+        rose: { DEFAULT: '#D4608B', dark: '#B84673', soft: '#F8C9D8' },
+        sun: { DEFAULT: '#F8C77E', dark: '#EDB35E' },
       },
       fontFamily: {
         display: ['var(--font-display)', 'system-ui', 'sans-serif'],

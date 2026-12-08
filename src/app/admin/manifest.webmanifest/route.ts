@@ -10,8 +10,8 @@ export function GET() {
     scope: '/admin',
     display: 'standalone',
     orientation: 'portrait',
-    background_color: '#EEF7F6',
-    theme_color: '#17A2A2',
+    background_color: '#FFF4F7',
+    theme_color: '#F8C9D8',
     lang: 'es-AR',
     icons: [
       { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },

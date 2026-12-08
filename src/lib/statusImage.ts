@@ -53,8 +53,8 @@ export function drawStatusImage(canvas: HTMLCanvasElement, days: StatusDay[], o:
 
   // --- fondo ---
   const g = ctx.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, '#1CB8B4');
-  g.addColorStop(1, '#0B4753');
+  g.addColorStop(0, '#F29AB8');
+  g.addColorStop(1, '#C0577F');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, H);
   for (const [x, y, r] of [[990, 170, 220], [70, 560, 120], [1010, 950, 150], [50, 1380, 190], [960, 1720, 170]]) {
@@ -73,7 +73,7 @@ export function drawStatusImage(canvas: HTMLCanvasElement, days: StatusDay[], o:
   ctx.fillStyle = '#FFFFFF';
   fit(ctx, '🐶 TURNOS 💞', 800, 140, o.displayFont, W - 2 * PAD);
   ctx.fillText('🐶 TURNOS 💞', W / 2, oy + 235);
-  ctx.fillStyle = '#FFB627';
+  ctx.fillStyle = '#FFE3A8';
   fit(ctx, statusTitle(days), 800, 58, o.displayFont, W - 2 * PAD);
   ctx.fillText(statusTitle(days), W / 2, oy + 325);
 
@@ -93,14 +93,14 @@ export function drawStatusImage(canvas: HTMLCanvasElement, days: StatusDay[], o:
     ctx.fillStyle = '#FFFFFF';
     fit(ctx, DIAS[d.weekday], 800, 44, o.displayFont, LABEL_W - 55);
     ctx.fillText(DIAS[d.weekday], PAD + 30, cy - 2);
-    ctx.fillStyle = '#FFB627';
+    ctx.fillStyle = '#FFE3A8';
     ctx.font = `700 30px ${o.bodyFont}`;
     ctx.fillText(`${d.date.slice(8, 10)}/${d.date.slice(5, 7)}`, PAD + 30, cy + 40);
 
     const list = d.closed ? [] : o.strike ? d.slots : d.slots.filter((s) => s.free);
     const x0 = PAD + LABEL_W;
     if (!list.length) {
-      ctx.fillStyle = '#FFB627';
+      ctx.fillStyle = '#FFE3A8';
       ctx.font = `800 40px ${o.displayFont}`;
       ctx.fillText(d.closed ? 'Cerrado' : 'Completo', x0, cy + 14);
     } else {
@@ -114,7 +114,7 @@ export function drawStatusImage(canvas: HTMLCanvasElement, days: StatusDay[], o:
         ctx.fill();
         ctx.textAlign = 'center';
         ctx.font = `700 30px ${o.bodyFont}`;
-        ctx.fillStyle = s.free ? '#0B4753' : 'rgba(255,255,255,0.5)';
+        ctx.fillStyle = s.free ? '#8A2F55' : 'rgba(255,255,255,0.55)';
         ctx.fillText(s.time, cx + CHIP_W / 2, ty + CHIP_H / 2 + 10);
         if (!s.free) {
           const tw = ctx.measureText(s.time).width / 2 + 4;
@@ -139,9 +139,9 @@ export function drawStatusImage(canvas: HTMLCanvasElement, days: StatusDay[], o:
     ctx.fillText('Los horarios tachados ya están reservados', W / 2, fy);
   }
   rr(ctx, (W - 780) / 2, fy + 36, 780, 90, 45);
-  ctx.fillStyle = '#FFB627';
+  ctx.fillStyle = '#FFE3A8';
   ctx.fill();
-  ctx.fillStyle = '#0E2F3A';
+  ctx.fillStyle = '#8A2F55';
   const cta = `Sacá tu turno en ${o.host}`;
   fit(ctx, cta, 800, 38, o.displayFont, 720);
   ctx.fillText(cta, W / 2, fy + 36 + 58);

@@ -16,10 +16,10 @@ export default async function Home() {
 
   return (
     <main>
-      <header className="bg-aqua text-white">
+      <header className="bg-rose-soft text-ink">
         <div className="mx-auto max-w-2xl px-5 pb-14 pt-12">
           <h1 className="font-display text-5xl font-extrabold leading-[1.05] sm:text-6xl">Karen<br />Estética Canina</h1>
-          <p className="mt-4 max-w-md text-lg text-white/90">
+          <p className="mt-4 max-w-md text-lg text-ink/80">
             Sacá el turno de tu mascota desde el celular. Elegí el día que esté en verde y el horario.
           </p>
         </div>
@@ -30,7 +30,7 @@ export default async function Home() {
           <BookingForm today={nowAR().date} deposit={config.deposit_amount} services={(services.data ?? []).map((s) => s.name)} payments={process.env.PAYMENTS_ENABLED === 'true'} />
         </div>
         <p className="mt-6 text-center text-sm text-ink/50">¿Necesitás cancelar o cambiar un turno? Escribinos por{' '}
-          {waHref ? <a href={waHref} target="_blank" rel="noopener noreferrer" className="font-semibold text-aqua-dark underline">WhatsApp</a> : 'WhatsApp'}.
+          {waHref ? <a href={waHref} target="_blank" rel="noopener noreferrer" className="font-semibold text-rose-dark underline">WhatsApp</a> : 'WhatsApp'}.
         </p>
       </div>
     </main>

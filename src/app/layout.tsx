@@ -5,7 +5,7 @@ import './globals.css';
 const display = Baloo_2({ subsets: ['latin'], weight: ['600', '800'], variable: '--font-display' });
 const body = DM_Sans({ subsets: ['latin'], variable: '--font-body' });
 
-export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#17A2A2' };
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#F8C9D8', viewportFit: 'cover' };
 
 export const metadata: Metadata = {
   icons: { icon: '/icons/icon-192.png', apple: '/icons/icon-192.png' },

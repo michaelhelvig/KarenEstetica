@@ -50,7 +50,7 @@ export default async function Resultado({ searchParams }: { searchParams: Promis
       {!failed && !confirmed && !refund && <RefreshWhilePending />}
       <h1 className="font-display text-4xl font-extrabold">{title}</h1>
       <p className="mt-3 text-lg text-ink/70">{text}</p>
-      <Link href="/" className="mt-8 rounded-xl bg-aqua px-6 py-3 font-display text-lg font-semibold text-white hover:bg-aqua-dark">
+      <Link href="/" className="mt-8 rounded-xl bg-rose px-6 py-3 font-display text-lg font-semibold text-white hover:bg-rose-dark">
         {failed ? 'Volver a intentar' : 'Volver al inicio'}
       </Link>
     </main>

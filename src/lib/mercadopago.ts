@@ -5,7 +5,12 @@ const token = () => {
   return t;
 };
 
-export const siteUrl = () => (process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000').replace(/\/$/, '');
+export const siteUrl = () => {
+  let u = (process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000').trim().replace(/\/$/, '');
+  // Un dominio público (Vercel, dominio propio) siempre es https. Sólo localhost y redes locales quedan en http.
+  if (u.startsWith('http://') && !/^http:\/\/(localhost|127\.|192\.168\.|10\.)/.test(u)) u = u.replace('http://', 'https://');
+  return u;
+};
 
 export async function createPreference(opts: { appointmentId: string; amount: number; expiresAt: Date }) {
   const site = siteUrl();
@@ -22,6 +27,8 @@ export async function createPreference(opts: { appointmentId: string; amount: nu
         failure: `${site}/turno/resultado?s=error`,
       },
       ...(https && { auto_return: 'approved', notification_url: `${site}/api/mp/webhook` }),
+      // La reserva dura 15 minutos: se excluyen los pagos en efectivo (Rapipago, Pago Fácil), que tardan en acreditarse.
+      payment_methods: { excluded_payment_types: [{ id: 'ticket' }, { id: 'atm' }], installments: 1 },
       expires: true,
       expiration_date_to: opts.expiresAt.toISOString(),
       statement_descriptor: 'KAREN ESTETICA',
@@ -36,5 +43,15 @@ export async function getPayment(id: string) {
     headers: { Authorization: `Bearer ${token()}` },
   });
   if (!res.ok) throw new Error(`MP payment ${res.status}`);
-  return (await res.json()) as { status: string; external_reference?: string };
+  return (await res.json()) as { status: string; external_reference?: string; transaction_amount?: number };
+}
+
+/** Busca un pago aprobado asociado a un turno (external_reference). Devuelve su id o null. */
+export async function findApprovedPaymentId(externalReference: string): Promise<string | null> {
+  const res = await fetch(`${API}/v1/payments/search?external_reference=${encodeURIComponent(externalReference)}&status=approved&limit=1`, {
+    headers: { Authorization: `Bearer ${token()}` },
+  });
+  if (!res.ok) throw new Error(`MP search ${res.status}`);
+  const data = (await res.json()) as { results?: { id: number | string }[] };
+  return data.results?.[0] ? String(data.results[0].id) : null;
 }

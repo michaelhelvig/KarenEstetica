@@ -2,12 +2,14 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/supabase';
 import { isAdmin } from '@/lib/adminAuth';
 import { isDate, nowAR } from '@/lib/dates';
+import { reconcilePending } from '@/lib/confirmPayment';
 
 export const dynamic = 'force-dynamic';
 const deny = () => NextResponse.json({ error: 'No autorizado' }, { status: 401 });
 
 export async function GET() {
   if (!(await isAdmin())) return deny();
+  await reconcilePending().catch((e) => console.error('[reconcile]', e));
   const today = nowAR().date;
   const [appts, blocked] = await Promise.all([
     db().from('appointments').select('id,pet_name,owner_name,phone,service,appt_date,appt_time,status,deposit_amount')

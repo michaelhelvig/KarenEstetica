@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import InstallButton from '@/components/InstallButton';
 import PushToggle from '@/components/PushToggle';
+import StatusImageMaker from '@/components/StatusImageMaker';
 
 type Appt = { id: string; pet_name: string; owner_name: string; phone: string; service: string | null; appt_date: string; appt_time: string; status: string };
 type Blocked = { day: string; reason: string | null };
@@ -175,6 +176,8 @@ export default function Admin() {
           </div>
         ))}
       </section>
+
+      <StatusImageMaker />
 
       <section className="space-y-3">
         <h2 className="font-display text-2xl font-semibold">Días cerrados</h2>

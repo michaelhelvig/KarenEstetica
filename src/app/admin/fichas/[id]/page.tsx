@@ -110,6 +110,7 @@ export default function Ficha() {
           </div>
           <button disabled={busy} className={btnPrimary}>Agregar visita</button>
         </form>
+        <h3 className="pt-2 font-display text-xl font-semibold">Historial de visitas</h3>
         {visits.length === 0 ? <p className="text-ink/70">Todavía no hay visitas registradas.</p> : (
           <ul className="space-y-3">
             {visits.map((v) => (

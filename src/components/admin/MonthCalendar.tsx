@@ -1,0 +1,77 @@
+'use client';
+import { todayAR } from '@/lib/adminUi';
+
+const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+const DIAS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
+
+/** Turnos de cada día, para pintar el calendario. */
+export type DayInfo = { counts: Record<string, number>; refunds: Set<string>; blocked: Set<string> };
+
+/**
+ * Calendario mensual del panel. Lo usan la sección Calendario y los campos de fecha.
+ * - `info`: colorea según la cantidad de turnos y tacha los días cerrados.
+ * - `compact`: versión chica para el calendario flotante.
+ * - `min` / `max`: días que se pueden elegir. `firstMonth`: hasta qué mes se puede volver.
+ */
+export default function MonthCalendar({ ym, onYm, value, onSelect, info, min, max, firstMonth = min?.slice(0, 7), compact }: {
+  ym: string; onYm: (ym: string) => void; value: string | null; onSelect: (date: string) => void;
+  info?: DayInfo; min?: string; max?: string; firstMonth?: string; compact?: boolean;
+}) {
+  const today = todayAR();
+  const [y, m] = ym.split('-').map(Number);
+  const offset = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7; // semana desde el lunes
+  const total = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const shift = (n: number) => {
+    const d = new Date(Date.UTC(y, m - 1 + n, 1));
+    onYm(`${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`);
+  };
+
+  const arrow = `rounded-full bg-blush text-lg disabled:opacity-30 ${compact ? 'h-9 w-9' : 'h-10 w-10'}`;
+
+  return (
+    <div>
+      <div className={`flex items-center ${compact ? 'mb-1' : 'mb-3'}  justify-between`}>
+        <button type="button" onClick={() => shift(-1)} disabled={!!firstMonth && ym <= firstMonth} aria-label="Mes anterior"
+          className={arrow}>‹</button>
+        <h2 className={`font-display font-semibold ${compact ? 'text-base' : 'text-xl'}`}>{MESES[m - 1]} {y}</h2>
+        <button type="button" onClick={() => shift(1)} disabled={!!max && ym >= max.slice(0, 7)} aria-label="Mes siguiente"
+          className={arrow}>›</button>
+      </div>
+
+      <div className={`grid grid-cols-7 text-center text-sm ${compact ? 'gap-1' : 'gap-1.5'}`}>
+        {DIAS.map((d, i) => <div key={i} className="pb-1 font-semibold text-ink/50">{d}</div>)}
+        {Array.from({ length: offset }).map((_, i) => <div key={`e${i}`} />)}
+        {Array.from({ length: total }).map((_, i) => {
+          const n = i + 1;
+          const date = `${ym}-${String(n).padStart(2, '0')}`;
+          const out = (!!min && date < min) || (!!max && date > max);
+          const isBlocked = !!info?.blocked.has(date);
+          const k = info?.counts[date] ?? 0;
+          const faded = out || (!!info && date < today);
+          // 1-2 turnos: rosa | 3-4: amarillo | 5 o más: rojo
+          const cls = isBlocked ? 'bg-ink/15 text-ink/40 line-through'
+            : k >= 5 ? 'bg-red-400 text-white hover:bg-red-500'
+              : k >= 3 ? 'bg-yellow-200 text-ink hover:bg-yellow-300'
+                : k >= 1 ? 'bg-rose/20 text-ink hover:bg-rose/30'
+                  : faded ? 'text-ink/25' : 'bg-blush text-ink/70 hover:bg-rose/10';
+          const badge = k >= 5 ? 'bg-red-600' : k >= 3 ? 'bg-yellow-700' : 'bg-rose-dark';
+          return (
+            <button key={date} type="button" disabled={out} onClick={() => onSelect(date)} aria-pressed={value === date}
+              aria-label={`${n} de ${MESES[m - 1]}${info ? `: ${isBlocked ? 'cerrado' : `${k} turnos`}` : ''}`}
+              className={`flex flex-col items-center justify-center rounded-xl font-semibold transition ${compact ? 'h-9' : 'h-14 sm:h-16'} ${cls} ${date === today ? 'border-2 border-ink' : ''} ${value === date ? `ring-sun ring-offset-white ${compact ? 'ring-[3px] ring-offset-1' : 'ring-4 ring-offset-2'}` : ''}`}>
+              {!compact && <span className="h-4 text-[10px] font-bold leading-4">{date === today ? 'Hoy' : ''}</span>}
+              <span className={compact ? 'leading-4' : 'leading-5'}>{n}</span>
+              {(k > 0 || !compact) && (
+                <span className={compact ? 'h-3 leading-3' : 'h-4'}>
+                  {k > 0 && <span className={`inline-block rounded-full text-white ${compact ? 'px-1 text-[10px] leading-3' : 'px-1.5 text-[11px] leading-4'} ${badge}`}>{k}{info?.refunds.has(date) ? '!' : ''}</span>}
+                </span>
+              )}
+            </button>
+          );
+        })}
+        {/* En la versión flotante siempre hay 6 semanas, para que no cambie de tamaño al pasar de mes. */}
+        {compact && Array.from({ length: 42 - offset - total }).map((_, i) => <div key={`f${i}`} className="h-9" />)}
+      </div>
+    </div>
+  );
+}

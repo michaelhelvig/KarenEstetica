@@ -1,0 +1,37 @@
+// Utilidades compartidas por las pantallas del panel (código de navegador).
+export const input = 'rounded-xl border-2 border-ink/10 bg-white px-3 py-2 text-base focus:border-rose focus:outline-none';
+export const label = 'mb-1 block text-sm font-semibold';
+export const btnPrimary = 'rounded-xl bg-rose px-4 py-2.5 font-semibold text-white transition hover:bg-rose-dark disabled:opacity-50';
+export const btnGhost = 'rounded-xl border-2 border-ink/15 px-4 py-2 font-semibold transition hover:border-ink/30 disabled:opacity-50';
+
+export const fmt = (d: string) => d.split('-').reverse().join('/');
+export const todayAR = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' }).format(new Date());
+export const money = (n: number) => `$${Number(n).toLocaleString('es-AR', { maximumFractionDigits: 2 })}`;
+
+/** "15.000" / "$ 15.000,50" -> "15000" (pesos enteros). */
+export const digits = (s: string) => s.split(',')[0].replace(/\D/g, '').slice(0, 8);
+/** "15000" -> "15.000" mientras se escribe. */
+export const thousands = (d: string) => (d ? Number(d).toLocaleString('es-AR', { useGrouping: true }) : '');
+
+/** Link de WhatsApp. A los celulares argentinos de 10 dígitos (11 2345 6789) les agrega el 549. */
+export function waLink(phone: string) {
+  const d = phone.replace(/\D/g, '').replace(/^0(?=\d{10}$)/, '');
+  return `https://wa.me/${d.length === 10 ? `549${d}` : d}`;
+}
+
+export const UNAUTHORIZED = 'admin-unauthorized';
+
+/** fetch para el panel: nunca lanza error. Si la sesión venció, avisa para que se muestre el login. */
+export async function api<T = unknown>(url: string, method = 'GET', body?: object | Blob): Promise<{ data: T; error: null } | { data: null; error: string }> {
+  try {
+    const r = await fetch(url, body instanceof Blob
+      ? { method, headers: { 'Content-Type': body.type }, body }
+      : { method, ...(body && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) });
+    if (r.status === 401) window.dispatchEvent(new Event(UNAUTHORIZED));
+    const d = await r.json().catch(() => null);
+    if (!r.ok) return { data: null, error: d?.error ?? 'Algo salió mal. Probá de nuevo.' };
+    return { data: d as T, error: null };
+  } catch {
+    return { data: null, error: 'Sin conexión. Probá de nuevo.' };
+  }
+}

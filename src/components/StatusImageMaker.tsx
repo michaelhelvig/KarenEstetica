@@ -10,7 +10,7 @@ const withTimeout = <T,>(p: Promise<T>, ms: number) =>
 
 export default function StatusImageMaker() {
   const [open, setOpen] = useState(false);
-  const [week, setWeek] = useState<'this' | 'next'>('next');
+  const [week, setWeek] = useState<'this' | 'next'>('this');
   const [strike, setStrike] = useState(true); // true: muestra todos y tacha los ocupados | false: sólo disponibles
   const [days, setDays] = useState<StatusDay[] | null>(null);
   const [error, setError] = useState('');

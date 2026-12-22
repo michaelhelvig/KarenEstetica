@@ -21,6 +21,14 @@ export async function expireStale() {
     .eq('status', 'pending').lt('expires_at', new Date().toISOString());
 }
 
+/** Horarios en que se divide un día según sus rangos de atención. */
+export function dayGrid(ranges: { start_time: string; end_time: string }[], slotMinutes: number) {
+  const times: string[] = [];
+  for (const r of ranges)
+    for (let t = toMin(r.start_time); t + slotMinutes <= toMin(r.end_time); t += slotMinutes) times.push(fromMin(t));
+  return times.sort();
+}
+
 /**
  * Devuelve, por fecha, la grilla de horarios con su disponibilidad.
  * Las fechas fuera de la ventana reservable (pasadas o muy lejanas) no aparecen en el resultado.
@@ -42,20 +50,20 @@ export async function getSlots(from: string, to: string, config: Config) {
   if (sched.error || blocked.error || taken.error) throw new Error('Error leyendo disponibilidad');
 
   const blockedSet = new Set((blocked.data ?? []).map((b) => b.day as string));
-  const takenSet = new Set((taken.data ?? []).map((t) => `${t.appt_date}|${String(t.appt_time).slice(0, 5)}`));
+  const takenBy: Record<string, number[]> = {};
+  for (const t of taken.data ?? []) (takenBy[t.appt_date] ??= []).push(toMin(t.appt_time));
 
   for (let d = start; d <= end; d = addDays(d, 1)) {
     const slots: Slot[] = [];
     if (!blockedSet.has(d)) {
       const ranges = (sched.data ?? []).filter((r) => r.weekday === weekdayOf(d));
-      for (const r of ranges) {
-        for (let t = toMin(r.start_time); t + config.slot_minutes <= toMin(r.end_time); t += config.slot_minutes) {
-          const time = fromMin(t);
-          const tooSoon = d === now.date && t < now.minutes + config.min_notice_minutes;
-          slots.push({ time, free: !tooSoon && !takenSet.has(`${d}|${time}`) });
-        }
+      for (const time of dayGrid(ranges, config.slot_minutes)) {
+        const t = toMin(time);
+        const tooSoon = d === now.date && t < now.minutes + config.min_notice_minutes;
+        // Se compara por superposición: un turno agendado a mano a las 10:30 también ocupa el de las 10:00 y el de las 11:00.
+        const busy = (takenBy[d] ?? []).some((x) => Math.abs(x - t) < config.slot_minutes);
+        slots.push({ time, free: !tooSoon && !busy });
       }
-      slots.sort((a, b) => a.time.localeCompare(b.time));
     }
     result[d] = slots;
   }

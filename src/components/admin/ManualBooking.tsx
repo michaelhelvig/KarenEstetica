@@ -1,0 +1,147 @@
+'use client';
+import { useEffect, useRef, useState } from 'react';
+import { api, btnGhost, btnPrimary, fmt, input, label, todayAR } from '@/lib/adminUi';
+import DateField from './DateField';
+import type { DayInfo } from './MonthCalendar';
+import type { PetSummary } from '@/lib/pets';
+
+type Day = { times: string[]; taken: { time: string; pet: string }[]; closed: boolean; minutes: number };
+const mins = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+const field = `${input} w-full`;
+
+/** Ventana para agendar un turno a mano (los que Karen arregla por WhatsApp, teléfono o en el local). */
+export default function ManualBooking({ initialDate, services, info, onClose, onSaved }: {
+  initialDate: string; services: string[]; info: DayInfo; onClose: () => void; onSaved: (date: string) => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [pets, setPets] = useState<PetSummary[]>([]);
+  const [petName, setPetName] = useState('');
+  const [picked, setPicked] = useState(false); // ya se eligió una ficha: no seguir sugiriendo
+  const [ownerName, setOwnerName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [service, setService] = useState(services[0] ?? '');
+  const [date, setDate] = useState(initialDate);
+  const [day, setDay] = useState<Day | null>(null);
+  const [time, setTime] = useState('');
+  const [custom, setCustom] = useState(false);
+  const [deposit, setDeposit] = useState<boolean | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => { dialog.current?.showModal(); }, []);
+  useEffect(() => { api<{ pets: PetSummary[] }>('/api/admin/pets').then((r) => r.data && setPets(r.data.pets)); }, []);
+  useEffect(() => {
+    setDay(null); setTime('');
+    let alive = true;
+    api<Day>(`/api/admin/slots?date=${date}`).then((r) => {
+      if (!alive) return;
+      if (r.data) setDay(r.data); else setError(r.error);
+    });
+    return () => { alive = false; };
+  }, [date]);
+
+  const q = petName.trim().toLowerCase();
+  const matches = q && !picked ? pets.filter((p) => p.name.toLowerCase().includes(q)).slice(0, 4) : [];
+  const overlap = (t: string) => day?.taken.find((x) => Math.abs(mins(x.time) - mins(t)) < day.minutes);
+  const clash = custom && time ? overlap(time) : undefined;
+  const noGrid = !!day && (day.closed || day.times.length === 0);
+  const showCustom = custom || noGrid;
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault(); setError('');
+    if (!time) return setError('Elegí un horario.');
+    if (deposit === null) return setError('Indicá si abonó la seña: SI o NO.');
+    setBusy(true);
+    const r = await api('/api/admin/appointments', 'POST', { petName, ownerName, phone, service, date, time, depositPaid: deposit });
+    setBusy(false);
+    if (r.error) return setError(r.error);
+    onSaved(date);
+  }
+
+  return (
+    <dialog ref={dialog} onClose={onClose} aria-labelledby="mb-title"
+      className="m-auto max-h-[calc(100dvh-1.5rem)] w-[calc(100%-1.5rem)] max-w-lg rounded-3xl bg-white p-5 text-ink shadow-2xl backdrop:bg-ink/40 sm:p-7">
+      <form onSubmit={save} className="space-y-5">
+        <div className="flex items-center justify-between">
+          <h2 id="mb-title" className="font-display text-2xl font-semibold">Agendar turno</h2>
+          <button type="button" onClick={() => dialog.current?.close()} aria-label="Cerrar" className="h-11 w-11 rounded-xl text-xl">✕</button>
+        </div>
+
+        <div>
+          <label className={label} htmlFor="mb-pet">Nombre del perrito</label>
+          <input id="mb-pet" required maxLength={60} autoComplete="off" value={petName} onChange={(e) => { setPetName(e.target.value); setPicked(false); }} className={field} />
+          {matches.length > 0 && (
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+              <span className="text-ink/60">Usar ficha:</span>
+              {matches.map((p) => (
+                <button key={p.id} type="button" onClick={() => { setPetName(p.name); setOwnerName(p.owner_name ?? ''); setPhone(p.phone ?? ''); setPicked(true); }}
+                  className="rounded-full bg-rose-soft px-3 py-1.5 font-semibold">{p.name}{p.owner_name ? ` · ${p.owner_name}` : ''}</button>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label className={label} htmlFor="mb-owner">Nombre del dueño</label>
+            <input id="mb-owner" required maxLength={80} autoComplete="off" value={ownerName} onChange={(e) => setOwnerName(e.target.value)} className={field} />
+          </div>
+          <div>
+            <label className={label} htmlFor="mb-phone">Celular <span className="font-normal text-ink/60">(opcional)</span></label>
+            <input id="mb-phone" type="tel" autoComplete="off" maxLength={20} value={phone} onChange={(e) => setPhone(e.target.value)} className={field} />
+          </div>
+          {services.length > 0 && (
+            <div>
+              <label className={label} htmlFor="mb-svc">Servicio</label>
+              <select id="mb-svc" value={service} onChange={(e) => setService(e.target.value)} className={field}>
+                {services.map((s) => <option key={s}>{s}</option>)}
+              </select>
+            </div>
+          )}
+          <div className="sm:col-span-2">
+            <DateField label="Fecha" value={date} min={todayAR()} info={info} onChange={(d) => { setError(''); setDate(d); }} />
+          </div>
+        </div>
+
+        <fieldset>
+          <legend className={label}>Horario</legend>
+          {!day && !error && <p className="text-sm text-ink/60">Buscando horarios…</p>}
+          {noGrid && <p className="mb-2 text-sm text-ink/70">El {fmt(date)} {day.closed ? 'está marcado como cerrado' : 'no hay horario de atención'}. Si igual lo querés agendar, escribí la hora.</p>}
+          {day && !showCustom && (
+            <div className="grid grid-cols-4 gap-2">
+              {day.times.map((t) => {
+                const who = overlap(t);
+                return (
+                  <button key={t} type="button" disabled={!!who} aria-pressed={time === t} title={who && `Ocupado: ${who.pet}`} onClick={() => setTime(t)}
+                    className={`rounded-xl border-2 py-2.5 font-semibold transition ${time === t ? 'border-rose bg-rose text-white' : who ? 'border-transparent bg-ink/5 text-ink/40 line-through' : 'border-rose/30 hover:border-rose'}`}>{t}</button>
+                );
+              })}
+            </div>
+          )}
+          {day && showCustom && <input type="time" aria-label="Hora del turno" value={time} onChange={(e) => setTime(e.target.value)} className={input} />}
+          {clash && <p className="mt-2 text-sm font-semibold text-amber-700">Se superpone con el turno de {clash.pet} ({clash.time}).</p>}
+          {day && !noGrid && (
+            <button type="button" onClick={() => { setCustom((c) => !c); setTime(''); }} className="mt-2 block py-1 text-sm underline">
+              {custom ? 'Ver los horarios habituales' : 'Poner otro horario'}
+            </button>
+          )}
+        </fieldset>
+
+        <fieldset>
+          <legend className={label}>¿Abonó la seña?</legend>
+          <div className="grid grid-cols-2 gap-2">
+            {([[true, 'SI'], [false, 'NO']] as const).map(([v, text]) => (
+              <button key={text} type="button" aria-pressed={deposit === v} onClick={() => setDeposit(v)}
+                className={`rounded-xl border-2 py-2.5 font-semibold transition ${deposit === v ? (v ? 'border-green-700 bg-green-700 text-white' : 'border-ink bg-ink text-white') : 'border-ink/15 hover:border-ink/30'}`}>{text}</button>
+            ))}
+          </div>
+        </fieldset>
+
+        {error && <p role="alert" className="rounded-lg bg-red-100 px-3 py-2 text-sm text-red-800">{error}</p>}
+        <div className="flex justify-end gap-2">
+          <button type="button" onClick={() => dialog.current?.close()} className={btnGhost}>Volver</button>
+          <button disabled={busy} className={btnPrimary}>{busy ? 'Agendando…' : 'Agendar turno'}</button>
+        </div>
+      </form>
+    </dialog>
+  );
+}

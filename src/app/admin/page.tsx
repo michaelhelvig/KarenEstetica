@@ -1,19 +1,16 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import InstallButton from '@/components/InstallButton';
-import PushToggle from '@/components/PushToggle';
+import DateField from '@/components/admin/DateField';
+import ManualBooking from '@/components/admin/ManualBooking';
+import MonthCalendar, { type DayInfo } from '@/components/admin/MonthCalendar';
 import StatusImageMaker from '@/components/StatusImageMaker';
+import { api, btnPrimary, fmt, todayAR, waLink } from '@/lib/adminUi';
 
-type Appt = { id: string; pet_name: string; owner_name: string; phone: string; service: string | null; appt_date: string; appt_time: string; status: string };
+type Appt = { id: string; pet_name: string; owner_name: string; phone: string; service: string | null; appt_date: string; appt_time: string; status: string; paid_at: string | null; mp_payment_id: string | null };
 type Blocked = { day: string; reason: string | null };
 
-const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
-const DIAS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 const STATUS: Record<string, string> = { confirmed: 'Confirmado', pending: 'Esperando pago', refund_pending: 'Devolver seña' };
-const input = 'rounded-xl border-2 border-ink/10 bg-white px-3 py-2';
 
-const fmt = (d: string) => d.split('-').reverse().join('/');
-const todayAR = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' }).format(new Date());
 const addDay = (d: string, n: number) => {
   const x = new Date(d + 'T00:00:00Z');
   x.setUTCDate(x.getUTCDate() + n);
@@ -26,12 +23,13 @@ function dayTitle(date: string, today: string) {
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
-export default function Admin() {
-  const [auth, setAuth] = useState<boolean | null>(null);
-  const [pwd, setPwd] = useState('');
-  const [err, setErr] = useState('');
+export default function Calendario() {
   const [appts, setAppts] = useState<Appt[]>([]);
   const [blocked, setBlocked] = useState<Blocked[]>([]);
+  const [services, setServices] = useState<string[]>([]);
+  const [ready, setReady] = useState(false);
+  const [error, setError] = useState('');
+  const [booking, setBooking] = useState(false); // ventana "Agendar turno"
   const [day, setDay] = useState('');
   const [ym, setYm] = useState(() => todayAR().slice(0, 7));
   const [sel, setSel] = useState<string | null>(null); // día elegido en el calendario (null = ver todos)
@@ -39,11 +37,9 @@ export default function Admin() {
   const today = todayAR();
 
   const load = useCallback(async () => {
-    const r = await fetch('/api/admin');
-    if (r.status === 401) { setAuth(false); return false; }
-    const d = await r.json();
-    setAppts(d.appointments); setBlocked(d.blocked); setAuth(true);
-    return true;
+    const r = await api<{ appointments: Appt[]; blocked: Blocked[]; services: string[] }>('/api/admin');
+    if (r.error !== null) return setError(r.error);
+    setAppts(r.data.appointments); setBlocked(r.data.blocked); setServices(r.data.services); setReady(true); setError('');
   }, []);
   useEffect(() => { load(); }, [load]);
   // Al volver a la app (por ejemplo tocando una notificación) se refrescan los turnos.
@@ -54,15 +50,11 @@ export default function Admin() {
   }, [load]);
 
   const act = async (body: object) => {
-    await fetch('/api/admin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    setError('');
+    const r = await api('/api/admin', 'POST', body);
+    if (r.error !== null) return setError(r.error);
     load();
   };
-  async function login(e: React.FormEvent) {
-    e.preventDefault(); setErr('');
-    const r = await fetch('/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: pwd }) });
-    if (!r.ok) return setErr('Clave incorrecta');
-    if (!(await load())) setErr('La clave es correcta pero el navegador no guardó la sesión. Si entrás por http://IP de tu red local, probá con localhost o con https.');
-  }
 
   const byDate = useMemo(() => {
     const m: Record<string, Appt[]> = {};
@@ -71,79 +63,27 @@ export default function Admin() {
   }, [appts]);
   const blockedSet = useMemo(() => new Set(blocked.map((b) => b.day)), [blocked]);
 
-  if (auth === null) return <main className="p-8">Cargando…</main>;
-  if (!auth) return (
-    <main className="mx-auto max-w-sm p-8">
-      <h1 className="font-display text-3xl font-extrabold">Panel de turnos</h1>
-      <form onSubmit={login} className="mt-6 space-y-3">
-        <input type="password" autoFocus value={pwd} onChange={(e) => setPwd(e.target.value)} placeholder="Clave" className={`${input} w-full`} />
-        {err && <p className="text-sm text-red-600">{err}</p>}
-        <button className="w-full rounded-xl bg-rose py-3 font-display text-lg font-semibold text-white">Entrar</button>
-      </form>
-    </main>
-  );
+  const info: DayInfo = useMemo(() => ({
+    counts: Object.fromEntries(Object.entries(byDate).map(([d, list]) => [d, list.length])),
+    refunds: new Set(appts.filter((a) => a.status === 'refund_pending').map((a) => a.appt_date)),
+    blocked: blockedSet,
+  }), [appts, byDate, blockedSet]);
 
-  // ----- calendario -----
-  const [y, m] = ym.split('-').map(Number);
-  const offset = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7; // semana desde el lunes
-  const total = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  const shift = (n: number) => {
-    const d = new Date(Date.UTC(y, m - 1 + n, 1));
-    setYm(`${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`);
-  };
+  if (!ready) return <p>{error || 'Cargando…'}</p>;
 
   const dates = sel ? [sel] : Object.keys(byDate).sort();
 
   return (
-    <main className="mx-auto max-w-3xl space-y-10 p-5 pb-[calc(2.5rem+env(safe-area-inset-bottom))] sm:p-8">
-      <div className="flex items-center justify-between">
-        <h1 className="font-display text-3xl font-extrabold">Turnos</h1>
-        <button onClick={async () => { await fetch('/api/admin/login', { method: 'DELETE' }); setAuth(false); }} className="text-sm underline">Salir</button>
+    <div className="space-y-10">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-display text-3xl font-extrabold">Calendario</h1>
+        <button type="button" onClick={() => setBooking(true)} className={btnPrimary}>+ Agendar turno</button>
       </div>
-      <InstallButton label="Instalar app de turnos" className="rounded-xl bg-rose px-4 py-2.5 font-semibold text-white transition hover:bg-rose-dark" />
-      <PushToggle />
+      {error && <p role="alert" className="rounded-lg bg-red-100 px-3 py-2 text-sm text-red-800">{error}</p>}
 
       <section className="rounded-3xl bg-white p-4 shadow-sm sm:p-6">
-        <div className="mb-3 flex items-center justify-between">
-          <button type="button" onClick={() => shift(-1)} disabled={ym <= today.slice(0, 7)} aria-label="Mes anterior"
-            className="h-10 w-10 rounded-full bg-blush text-lg disabled:opacity-30">‹</button>
-          <h2 className="font-display text-xl font-semibold">{MESES[m - 1]} {y}</h2>
-          <button type="button" onClick={() => shift(1)} aria-label="Mes siguiente" className="h-10 w-10 rounded-full bg-blush text-lg">›</button>
-        </div>
-
-        <div className="grid grid-cols-7 gap-1.5 text-center text-sm">
-          {DIAS.map((d, i) => <div key={i} className="pb-1 font-semibold text-ink/50">{d}</div>)}
-          {Array.from({ length: offset }).map((_, i) => <div key={`e${i}`} />)}
-          {Array.from({ length: total }).map((_, i) => {
-            const n = i + 1;
-            const date = `${ym}-${String(n).padStart(2, '0')}`;
-            const list = byDate[date] ?? [];
-            const isBlocked = blockedSet.has(date);
-            const refund = list.some((a) => a.status === 'refund_pending');
-            const k = list.length;
-            // 1-2 turnos: rosa | 3-4: amarillo | 5 o más: rojo
-            const cls = isBlocked ? 'bg-ink/15 text-ink/40 line-through'
-              : k >= 5 ? 'bg-red-400 text-white hover:bg-red-500'
-                : k >= 3 ? 'bg-yellow-200 text-ink hover:bg-yellow-300'
-                  : k >= 1 ? 'bg-rose/20 text-ink hover:bg-rose/30'
-                    : date < today ? 'text-ink/25' : 'bg-blush text-ink/70 hover:bg-rose/10';
-            const badge = k >= 5 ? 'bg-red-600' : k >= 3 ? 'bg-yellow-700' : 'bg-rose-dark';
-            return (
-              <button key={date} type="button" onClick={() => setSel(sel === date ? null : date)}
-                aria-label={`${n} de ${MESES[m - 1]}: ${isBlocked ? 'cerrado' : `${list.length} turnos`}`}
-                className={`flex h-14 flex-col items-center justify-center rounded-xl font-semibold transition sm:h-16 ${cls} ${date === today ? 'border-2 border-ink' : ''} ${sel === date ? 'ring-4 ring-sun ring-offset-2 ring-offset-white' : ''}`}>
-                <span className="h-4 text-[10px] font-bold leading-4">{date === today ? 'Hoy' : ''}</span>
-                <span className="leading-5">{n}</span>
-                <span className="h-4">
-                  {k > 0 && <span className={`inline-block rounded-full px-1.5 text-[11px] leading-4 text-white ${badge}`}>{k}{refund ? '!' : ''}</span>}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+        <MonthCalendar ym={ym} onYm={setYm} value={sel} onSelect={(d) => setSel(sel === d ? null : d)} info={info} firstMonth={today.slice(0, 7)} />
       </section>
-
-      <StatusImageMaker />
 
       <section className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -168,8 +108,16 @@ export default function Admin() {
               <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-white p-4 shadow-sm">
                 <div>
                   <p className="font-display text-lg font-semibold">{a.appt_time.slice(0, 5)} — {a.pet_name}</p>
-                  <p className="text-sm text-ink/70">{a.owner_name} · <a className="underline" href={`https://wa.me/${a.phone.replace(/\D/g, '')}`}>{a.phone}</a>{a.service ? ` · ${a.service}` : ''}</p>
+                  <p className="text-sm text-ink/70">{a.owner_name}{a.phone && <> · <a className="underline" href={waLink(a.phone)}>{a.phone}</a></>}{a.service ? ` · ${a.service}` : ''}</p>
                   <p className={`text-sm font-semibold ${a.status === 'confirmed' ? 'text-green-700' : 'text-amber-700'}`}>{STATUS[a.status] ?? a.status}</p>
+                  {a.status === 'confirmed' && (
+                    <p className="text-sm">
+                      Seña: <b className={a.paid_at ? 'text-green-700' : 'text-amber-700'}>{a.paid_at ? 'SI' : 'NO'}</b>
+                      {a.mp_payment_id ? ' · Mercado Pago' : (
+                        <button type="button" onClick={() => act({ action: 'deposit', id: a.id, paid: !a.paid_at })} className="ml-2 py-1 underline">{a.paid_at ? 'Cambiar a NO' : 'Cambiar a SI'}</button>
+                      )}
+                    </p>
+                  )}
                 </div>
                 <button onClick={() => confirm(`¿Cancelar el turno de ${a.pet_name}?`) && act({ action: 'cancel', id: a.id })}
                   className="rounded-lg border-2 border-red-300 px-3 py-1.5 text-sm font-semibold text-red-700">Cancelar</button>
@@ -179,12 +127,11 @@ export default function Admin() {
         ))}
       </section>
 
-
       <section className="space-y-3">
         <h2 className="font-display text-2xl font-semibold">Días cerrados</h2>
-        <form onSubmit={(e) => { e.preventDefault(); if (day) { act({ action: 'block', date: day }); setDay(''); } }} className="flex gap-2">
-          <input type="date" value={day} onChange={(e) => setDay(e.target.value)} className={input} />
-          <button className="rounded-xl bg-ink px-4 py-2 font-semibold text-white">Cerrar día</button>
+        <form onSubmit={(e) => { e.preventDefault(); if (day) { act({ action: 'block', date: day }); setDay(''); } }} className="flex flex-wrap items-end gap-2">
+          <DateField label="Día a cerrar" value={day} min={today} info={info} onChange={setDay} />
+          <button disabled={!day} className="rounded-xl bg-ink px-4 py-2.5 font-semibold text-white disabled:opacity-50">Cerrar día</button>
         </form>
         <div className="flex flex-wrap gap-2">
           {blocked.map((b) => (
@@ -193,6 +140,13 @@ export default function Admin() {
           ))}
         </div>
       </section>
-    </main>
+
+      <StatusImageMaker />
+
+      {booking && (
+        <ManualBooking initialDate={sel && sel >= today ? sel : today} services={services} info={info} onClose={() => setBooking(false)}
+          onSaved={(d) => { setBooking(false); setSel(d); setYm(d.slice(0, 7)); load(); }} />
+      )}
+    </div>
   );
 }

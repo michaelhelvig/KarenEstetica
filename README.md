@@ -15,6 +15,13 @@ Next.js 15 (App Router) + Tailwind + Supabase + Mercado Pago + WhatsApp. Deploy 
 3. Mercado Pago llama a `/api/mp/webhook`; el servidor **verifica el pago contra la API de MP**, pasa el turno a `confirmed` y envía el WhatsApp a la dueña.
 4. Si pagan después de vencer los 15 min y el horario ya lo tomó otra persona, queda en `refund_pending` y la dueña recibe un aviso para devolver la seña.
 
+## Panel de la dueña (`/admin`)
+- **Calendario** (`/admin`): calendario, imagen para estados, próximos turnos, días cerrados y **Agendar turno** a mano
+  (queda confirmado; la seña SI/NO se guarda en `paid_at`).
+- **Fichas** (`/admin/fichas`): datos, foto, comportamiento (+++ a ---) y visitas de cada perrito.
+  Requiere ejecutar una vez `sql/fichas.sql` en Supabase (crea `pets`, `pet_visits` y el bucket privado `pet-photos`).
+- Para sumar otra sección al side-bar: agregarla en `SECTIONS` (`src/components/admin/AdminShell.tsx`) y crear su carpeta en `src/app/admin`.
+
 ## Configuración desde Supabase (Table Editor)
 - `settings`: seña (`deposit_amount`), duración del turno (`slot_minutes`), días hacia adelante, anticipación mínima.
 - `schedule`: horarios por día (0 = domingo … 6 = sábado). Varios rangos por día permitidos. Sin filas = cerrado.

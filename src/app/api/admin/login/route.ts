@@ -1,6 +1,11 @@
 import { NextResponse } from 'next/server';
-import { COOKIE, adminToken } from '@/lib/adminAuth';
+import { COOKIE, adminToken, isAdmin } from '@/lib/adminAuth';
 import { timingSafeEqual } from 'crypto';
+
+/** GET -> { ok } según si la sesión está iniciada */
+export async function GET() {
+  return NextResponse.json({ ok: await isAdmin() });
+}
 
 export async function POST(req: Request) {
   const { password } = (await req.json().catch(() => ({}))) as { password?: string };

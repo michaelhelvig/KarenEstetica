@@ -111,17 +111,17 @@ export default function Ficha() {
           <button disabled={busy} className={btnPrimary}>Agregar visita</button>
         </form>
         {visits.length === 0 ? <p className="text-ink/70">Todavía no hay visitas registradas.</p> : (
-          <ul className="divide-y divide-ink/10">
+          <ul className="space-y-3">
             {visits.map((v) => (
-              <li key={v.id} className="py-2">
+              <li key={v.id} className="rounded-2xl border-2 border-rose/30 bg-blush py-2 pl-4 pr-2">
                 <div className="flex items-center gap-4">
                   <div className="flex flex-1 flex-wrap gap-x-6 gap-y-1 tabular-nums">
                     <span><span className="text-sm text-ink/70">Fecha de visita:</span> {fmt(v.visit_date)}</span>
                     <span><span className="text-sm text-ink/70">Valor cobrado:</span> <b className="font-semibold">{money(v.amount)}</b></span>
                   </div>
-                  <button type="button" disabled={busy} onClick={() => removeVisit(v)} aria-label={`Borrar visita del ${fmt(v.visit_date)}`} className="h-10 w-10 rounded-xl text-ink/60 hover:bg-blush hover:text-red-700">✕</button>
+                  <button type="button" disabled={busy} onClick={() => removeVisit(v)} aria-label={`Borrar visita del ${fmt(v.visit_date)}`} className="h-10 w-10 rounded-xl text-ink/60 hover:bg-white hover:text-red-700">✕</button>
                 </div>
-                {v.service && <p className="whitespace-pre-line break-words pb-1 pr-10 text-sm"><span className="text-ink/70">Servicio realizado:</span> {v.service}</p>}
+                {v.service && <p className="mt-1 whitespace-pre-line break-words border-t border-rose/20 pb-1 pr-2 pt-2 text-sm"><span className="text-ink/70">Servicio realizado:</span> {v.service}</p>}
               </li>
             ))}
           </ul>

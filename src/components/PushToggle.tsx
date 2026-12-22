@@ -15,6 +15,13 @@ function keyToBytes(b64: string) {
 const getRegistration = () =>
   Promise.race([navigator.serviceWorker.ready, new Promise<null>((r) => setTimeout(() => r(null), 5000))]);
 
+// Etiqueta que se ve con el cartel cerrado
+const STATUS: Partial<Record<State, [string, string]>> = {
+  on: ['Activas', 'bg-green-100 text-green-800'],
+  off: ['Inactivas', 'bg-yellow-200 text-ink'],
+  denied: ['Bloqueadas', 'bg-red-100 text-red-800'],
+};
+
 const btn = 'rounded-xl px-4 py-2 text-sm font-semibold transition disabled:opacity-50';
 
 export default function PushToggle() {
@@ -89,36 +96,43 @@ export default function PushToggle() {
 
   if (state === 'loading') return null;
   const note = 'text-sm text-ink/70';
+  const [status, tone] = STATUS[state] ?? ['Inactivas', 'bg-ink/10 text-ink/70'];
 
   return (
-    <section className="space-y-2 rounded-2xl bg-white p-4 shadow-sm">
-      <h2 className="font-display text-lg font-semibold">Notificaciones</h2>
-      {state === 'insecure' && <p className={note}>Las notificaciones solo funcionan si la página se abre por <b>https://</b> (Deploy ya hecho). Estás entrando por una dirección <b>http://</b>, que el celular no considera segura. Abrí el sitio por https y, en iPhone, volvé a agregar la app a inicio desde esa dirección.</p>}
-      {state === 'ios-install' && <p className={note}>En iPhone, primero agregá esta app a la pantalla de inicio (Compartir → “Agregar a inicio”) y abrila desde el ícono. Ahí vas a poder activar las notificaciones.</p>}
-      {state === 'nokey' && <p className={note}>Faltan configurar las claves de notificaciones (VAPID) en el servidor.</p>}
-      {state === 'unsupported' && (
-        <div className="space-y-1">
-          <p className={note}>Este dispositivo o navegador no permite notificaciones. En iPhone hace falta iOS 16.4 o más nuevo y abrir la app desde su ícono de inicio; si ya la tenías instalada, borrala y volvé a agregarla desde Safari entrando a /admin. En computadora probá con Chrome o Edge.</p>
-          {detail && <p className="text-xs text-ink/50">{detail}</p>}
-        </div>
-      )}
-      {state === 'denied' && <p className={note}>Las notificaciones están bloqueadas. Activalas desde los ajustes del navegador o del sistema para este sitio y volvé a intentar.</p>}
-      {state === 'off' && (
-        <div className="space-y-2">
-          <p className={note}>Recibí un aviso en este dispositivo cada vez que entre un turno nuevo.</p>
-          <button onClick={enable} disabled={busy} className={`${btn} bg-rose text-white hover:bg-rose-dark`}>🔔 Activar notificaciones</button>
-        </div>
-      )}
-      {state === 'on' && (
-        <div className="space-y-2">
-          <p className="text-sm font-semibold text-green-700">✓ Notificaciones activadas en este dispositivo</p>
-          <div className="flex gap-2">
-            <button onClick={test} disabled={busy} className={`${btn} bg-rose text-white hover:bg-rose-dark`}>Enviar prueba</button>
-            <button onClick={disable} disabled={busy} className={`${btn} border-2 border-ink/15`}>Desactivar</button>
+    <details className="group rounded-xl bg-white shadow-sm">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 whitespace-nowrap px-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+        <span aria-hidden>🔔</span>Notificaciones
+        <span className={`ml-auto rounded-full px-2 py-0.5 text-xs ${tone}`}>{status}</span>
+        <span aria-hidden className="text-ink/50 transition-transform group-open:rotate-180">▾</span>
+      </summary>
+      <div className="space-y-2 px-3 pb-3">
+        {state === 'insecure' && <p className={note}>Las notificaciones solo funcionan si la página se abre por <b>https://</b> (Deploy ya hecho). Estás entrando por una dirección <b>http://</b>, que el celular no considera segura. Abrí el sitio por https y, en iPhone, volvé a agregar la app a inicio desde esa dirección.</p>}
+        {state === 'ios-install' && <p className={note}>En iPhone, primero agregá esta app a la pantalla de inicio (Compartir → “Agregar a inicio”) y abrila desde el ícono. Ahí vas a poder activar las notificaciones.</p>}
+        {state === 'nokey' && <p className={note}>Faltan configurar las claves de notificaciones (VAPID) en el servidor.</p>}
+        {state === 'unsupported' && (
+          <div className="space-y-1">
+            <p className={note}>Este dispositivo o navegador no permite notificaciones. En iPhone hace falta iOS 16.4 o más nuevo y abrir la app desde su ícono de inicio; si ya la tenías instalada, borrala y volvé a agregarla desde Safari entrando a /admin. En computadora probá con Chrome o Edge.</p>
+            {detail && <p className="text-xs text-ink/50">{detail}</p>}
           </div>
-        </div>
-      )}
-      {msg && <p className={note}>{msg}</p>}
-    </section>
+        )}
+        {state === 'denied' && <p className={note}>Las notificaciones están bloqueadas. Activalas desde los ajustes del navegador o del sistema para este sitio y volvé a intentar.</p>}
+        {state === 'off' && (
+          <div className="space-y-2">
+            <p className={note}>Recibí un aviso en este dispositivo cada vez que entre un turno nuevo.</p>
+            <button onClick={enable} disabled={busy} className={`${btn} bg-rose text-white hover:bg-rose-dark`}>🔔 Activar notificaciones</button>
+          </div>
+        )}
+        {state === 'on' && (
+          <div className="space-y-2">
+            <p className="text-sm font-semibold text-green-700">✓ Notificaciones activadas en este dispositivo</p>
+            <div className="flex gap-2">
+              <button onClick={test} disabled={busy} className={`${btn} bg-rose text-white hover:bg-rose-dark`}>Enviar prueba</button>
+              <button onClick={disable} disabled={busy} className={`${btn} border-2 border-ink/15`}>Desactivar</button>
+            </div>
+          </div>
+        )}
+        {msg && <p className={note}>{msg}</p>}
+      </div>
+    </details>
   );
 }

@@ -1,12 +1,14 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import DateField from '@/components/admin/DateField';
+import DepositDialog from '@/components/admin/DepositDialog';
 import ManualBooking from '@/components/admin/ManualBooking';
 import MonthCalendar, { type DayInfo } from '@/components/admin/MonthCalendar';
+import { useConfirm } from '@/components/admin/useConfirm';
 import StatusImageMaker from '@/components/StatusImageMaker';
-import { api, btnPrimary, fmt, todayAR, waLink } from '@/lib/adminUi';
+import { api, btnPrimary, fmt, money, todayAR, waLink } from '@/lib/adminUi';
 
-type Appt = { id: string; pet_name: string; owner_name: string; phone: string; service: string | null; appt_date: string; appt_time: string; status: string; paid_at: string | null; mp_payment_id: string | null };
+type Appt = { id: string; pet_name: string; owner_name: string; phone: string; service: string | null; appt_date: string; appt_time: string; status: string; deposit_amount: number; paid_at: string | null; mp_payment_id: string | null };
 type Blocked = { day: string; reason: string | null };
 
 const STATUS: Record<string, string> = { confirmed: 'Confirmado', pending: 'Esperando pago', refund_pending: 'Devolver seña' };
@@ -24,24 +26,36 @@ function dayTitle(date: string, today: string) {
 }
 
 export default function Calendario() {
-  const [appts, setAppts] = useState<Appt[]>([]);
+  const [appts, setAppts] = useState<Appt[]>([]); // de hoy en adelante
+  const [past, setPast] = useState<Record<string, Appt[]>>({}); // historial, por mes (YYYY-MM): se trae al abrir cada mes
+  const [firstDate, setFirstDate] = useState<string | null>(null); // turno más viejo
   const [blocked, setBlocked] = useState<Blocked[]>([]);
   const [services, setServices] = useState<string[]>([]);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
   const [booking, setBooking] = useState(false); // ventana "Agendar turno"
   const [day, setDay] = useState('');
+  const [depositOf, setDepositOf] = useState<Appt | null>(null); // turno al que se le está cargando la seña
+  const [ask, confirmDialog] = useConfirm();
   const [ym, setYm] = useState(() => todayAR().slice(0, 7));
   const [sel, setSel] = useState<string | null>(null); // día elegido en el calendario (null = ver todos)
 
   const today = todayAR();
 
   const load = useCallback(async () => {
-    const r = await api<{ appointments: Appt[]; blocked: Blocked[]; services: string[] }>('/api/admin');
+    const r = await api<{ appointments: Appt[]; blocked: Blocked[]; services: string[]; firstDate: string | null }>('/api/admin');
     if (r.error !== null) return setError(r.error);
-    setAppts(r.data.appointments); setBlocked(r.data.blocked); setServices(r.data.services); setReady(true); setError('');
+    setAppts(r.data.appointments); setBlocked(r.data.blocked); setServices(r.data.services); setFirstDate(r.data.firstDate); setReady(true); setError('');
   }, []);
   useEffect(() => { load(); }, [load]);
+
+  const loadPast = useCallback(async (month: string) => {
+    if (month > todayAR().slice(0, 7)) return;
+    const r = await api<{ appointments: Appt[] }>(`/api/admin?month=${month}`);
+    if (r.error !== null) return setError(r.error);
+    setPast((p) => ({ ...p, [month]: r.data.appointments }));
+  }, []);
+  useEffect(() => { loadPast(ym); }, [loadPast, ym]);
   // Al volver a la app (por ejemplo tocando una notificación) se refrescan los turnos.
   useEffect(() => {
     const onVisible = () => { if (document.visibilityState === 'visible') load(); };
@@ -53,25 +67,27 @@ export default function Calendario() {
     setError('');
     const r = await api('/api/admin', 'POST', body);
     if (r.error !== null) return setError(r.error);
-    load();
+    load(); loadPast(ym);
   };
 
   const byDate = useMemo(() => {
     const m: Record<string, Appt[]> = {};
-    for (const a of appts) (m[a.appt_date] ??= []).push(a);
+    for (const a of [...Object.values(past).flat(), ...appts]) (m[a.appt_date] ??= []).push(a);
     return m;
-  }, [appts]);
+  }, [appts, past]);
   const blockedSet = useMemo(() => new Set(blocked.map((b) => b.day)), [blocked]);
 
   const info: DayInfo = useMemo(() => ({
     counts: Object.fromEntries(Object.entries(byDate).map(([d, list]) => [d, list.length])),
-    refunds: new Set(appts.filter((a) => a.status === 'refund_pending').map((a) => a.appt_date)),
+    refunds: new Set(Object.values(byDate).flat().filter((a) => a.status === 'refund_pending').map((a) => a.appt_date)),
     blocked: blockedSet,
-  }), [appts, byDate, blockedSet]);
+  }), [byDate, blockedSet]);
 
   if (!ready) return <p>{error || 'Cargando…'}</p>;
 
-  const dates = sel ? [sel] : Object.keys(byDate).sort();
+  const dates = sel ? [sel] : Object.keys(byDate).filter((d) => d >= today).sort();
+  const selPast = !!sel && sel < today;
+  const thisMonth = today.slice(0, 7);
 
   return (
     <div className="space-y-10">
@@ -82,7 +98,7 @@ export default function Calendario() {
       {error && <p role="alert" className="rounded-lg bg-red-100 px-3 py-2 text-sm text-red-800">{error}</p>}
 
       <section className="rounded-3xl bg-white p-4 shadow-sm sm:p-6">
-        <MonthCalendar ym={ym} onYm={setYm} value={sel} onSelect={(d) => setSel(sel === d ? null : d)} info={info} firstMonth={today.slice(0, 7)} />
+        <MonthCalendar ym={ym} onYm={setYm} value={sel} onSelect={(d) => setSel(sel === d ? null : d)} info={info} firstMonth={firstDate && firstDate.slice(0, 7) < thisMonth ? firstDate.slice(0, 7) : thisMonth} />
       </section>
 
       <section className="space-y-5">
@@ -90,16 +106,18 @@ export default function Calendario() {
           <h2 className="font-display text-2xl font-semibold">{sel ? dayTitle(sel, today) : 'Próximos turnos'}</h2>
           {sel && (
             <div className="flex gap-2 text-sm">
-              <button onClick={() => act({ action: blockedSet.has(sel) ? 'unblock' : 'block', date: sel })} className="rounded-lg border-2 border-ink/15 px-3 py-1.5 font-semibold">
-                {blockedSet.has(sel) ? 'Reabrir este día' : 'Cerrar este día'}
-              </button>
-              <button onClick={() => setSel(null)} className="rounded-lg px-3 py-1.5 underline">Ver todos</button>
+              {!selPast && (
+                <button onClick={() => act({ action: blockedSet.has(sel) ? 'unblock' : 'block', date: sel })} className="rounded-lg border-2 border-ink/15 px-3 py-1.5 font-semibold">
+                  {blockedSet.has(sel) ? 'Reabrir este día' : 'Cerrar este día'}
+                </button>
+              )}
+              <button onClick={() => setSel(null)} className="rounded-lg px-3 py-1.5 underline">{selPast ? 'Ver próximos turnos' : 'Ver todos'}</button>
             </div>
           )}
         </div>
 
         {dates.length === 0 && <p className="text-ink/60">Todavía no hay turnos cargados.</p>}
-        {sel && !byDate[sel] && <p className="text-ink/60">{blockedSet.has(sel) ? 'Día cerrado.' : 'No hay turnos este día.'}</p>}
+        {sel && !byDate[sel] && <p className="text-ink/60">{selPast ? (past[sel.slice(0, 7)] ? 'No hubo turnos este día.' : 'Cargando…') : blockedSet.has(sel) ? 'Día cerrado.' : 'No hay turnos este día.'}</p>}
 
         {dates.filter((d) => byDate[d]).map((d) => (
           <div key={d} className="space-y-2">
@@ -112,15 +130,15 @@ export default function Calendario() {
                   <p className={`text-sm font-semibold ${a.status === 'confirmed' ? 'text-green-700' : 'text-amber-700'}`}>{STATUS[a.status] ?? a.status}</p>
                   {a.status === 'confirmed' && (
                     <p className="text-sm">
-                      Seña: <b className={a.paid_at ? 'text-green-700' : 'text-amber-700'}>{a.paid_at ? 'SI' : 'NO'}</b>
+                      {a.paid_at ? <>Seña: <b className="text-base text-green-700">{money(a.deposit_amount)}</b></> : <b className="text-amber-700">Sin seña</b>}
                       {a.mp_payment_id ? ' · Mercado Pago' : (
-                        <button type="button" onClick={() => act({ action: 'deposit', id: a.id, paid: !a.paid_at })} className="ml-2 py-1 underline">{a.paid_at ? 'Cambiar a NO' : 'Cambiar a SI'}</button>
+                        <button type="button" onClick={() => setDepositOf(a)} className="ml-2 py-1 underline">{a.paid_at ? 'Editar' : 'Cargar seña'}</button>
                       )}
                     </p>
                   )}
                 </div>
-                <button onClick={() => confirm(`¿Cancelar el turno de ${a.pet_name}?`) && act({ action: 'cancel', id: a.id })}
-                  className="rounded-lg border-2 border-red-300 px-3 py-1.5 text-sm font-semibold text-red-700">Cancelar</button>
+                {a.appt_date >= today && <button onClick={async () => { if (await ask({ title: `¿Cancelar el turno de ${a.pet_name}?`, text: `Es el ${fmt(a.appt_date)} a las ${a.appt_time.slice(0, 5)}.`, yes: 'Sí, cancelar' })) act({ action: 'cancel', id: a.id }); }}
+                  className="rounded-lg border-2 border-red-300 px-3 py-1.5 text-sm font-semibold text-red-700">Cancelar</button>}
               </div>
             ))}
           </div>
@@ -142,6 +160,11 @@ export default function Calendario() {
       </section>
 
       <StatusImageMaker />
+      {confirmDialog}
+      {depositOf && (
+        <DepositDialog petName={depositOf.pet_name} amount={depositOf.paid_at ? Number(depositOf.deposit_amount) : null}
+          onClose={() => setDepositOf(null)} onSave={(amount) => act({ action: 'deposit', id: depositOf.id, amount })} />
+      )}
 
       {booking && (
         <ManualBooking initialDate={sel && sel >= today ? sel : today} services={services} info={info} onClose={() => setBooking(false)}

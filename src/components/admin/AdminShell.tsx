@@ -3,8 +3,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import InstallButton from '@/components/InstallButton';
-import PushToggle from '@/components/PushToggle';
-import { api, btnPrimary, input, UNAUTHORIZED } from '@/lib/adminUi';
+import { api, btnPrimary, UNAUTHORIZED } from '@/lib/adminUi';
 
 // Para sumar una sección nueva al panel: agregarla acá y crear su carpeta en src/app/admin.
 const SECTIONS = [
@@ -12,17 +11,17 @@ const SECTIONS = [
   { href: '/admin/fichas', icon: '🐶', label: 'Fichas' },
 ];
 
-/** Marco del panel: login, side-bar (menú desplegable en el celular) y la sección elegida. */
-export default function AdminShell({ initialAuth, children }: { initialAuth: boolean; children: React.ReactNode }) {
-  const [auth, setAuth] = useState(initialAuth);
+const toLogin = () => window.location.replace('/admin/login');
+
+/** Marco del panel: side-bar (menú desplegable en el celular) y la sección elegida. */
+export default function AdminShell({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const path = usePathname();
   const isActive = (href: string) => (href === '/admin' ? path === href : path.startsWith(href));
 
   useEffect(() => {
-    const out = () => setAuth(false);
-    window.addEventListener(UNAUTHORIZED, out);
-    return () => window.removeEventListener(UNAUTHORIZED, out);
+    window.addEventListener(UNAUTHORIZED, toLogin); // la sesión venció o se cerró
+    return () => window.removeEventListener(UNAUTHORIZED, toLogin);
   }, []);
   useEffect(() => { setOpen(false); }, [path]);
   useEffect(() => {
@@ -32,7 +31,7 @@ export default function AdminShell({ initialAuth, children }: { initialAuth: boo
     return () => window.removeEventListener('keydown', esc);
   }, [open]);
 
-  if (!auth) return <Login onDone={() => setAuth(true)} />;
+  if (path === '/admin/login') return children;
 
   return (
     <div className="lg:pl-72">
@@ -58,39 +57,11 @@ export default function AdminShell({ initialAuth, children }: { initialAuth: boo
         </nav>
         <div className="mt-auto space-y-4">
           <InstallButton label="Instalar app de turnos" className={btnPrimary} />
-          <PushToggle />
-          <button type="button" onClick={async () => { await api('/api/admin/login', 'DELETE'); setAuth(false); }} className="px-1 py-2 text-sm underline">Salir</button>
+          <button type="button" onClick={async () => { await api('/api/admin/login', 'DELETE'); toLogin(); }} className="px-1 py-2 text-sm underline">Salir</button>
         </div>
       </aside>
 
       <main className="mx-auto max-w-4xl p-5 pb-[calc(2.5rem+env(safe-area-inset-bottom))] sm:p-8">{children}</main>
     </div>
-  );
-}
-
-function Login({ onDone }: { onDone: () => void }) {
-  const [pwd, setPwd] = useState('');
-  const [err, setErr] = useState('');
-
-  async function login(e: React.FormEvent) {
-    e.preventDefault(); setErr('');
-    try {
-      const r = await fetch('/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: pwd }) });
-      if (!r.ok) return setErr('Clave incorrecta');
-      const { ok } = await (await fetch('/api/admin/login')).json();
-      if (ok) onDone();
-      else setErr('La clave es correcta pero el navegador no guardó la sesión. Si entrás por http://IP de tu red local, probá con localhost o con https.');
-    } catch { setErr('Sin conexión. Probá de nuevo.'); }
-  }
-
-  return (
-    <main className="mx-auto max-w-sm p-8">
-      <h1 className="font-display text-3xl font-extrabold">Panel de Karen</h1>
-      <form onSubmit={login} className="mt-6 space-y-3">
-        <input type="password" autoFocus aria-label="Clave" value={pwd} onChange={(e) => setPwd(e.target.value)} placeholder="Clave" className={`${input} w-full`} />
-        {err && <p role="alert" className="text-sm text-red-600">{err}</p>}
-        <button className="w-full rounded-xl bg-rose py-3 font-display text-lg font-semibold text-white">Entrar</button>
-      </form>
-    </main>
   );
 }

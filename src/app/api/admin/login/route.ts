@@ -1,29 +1,38 @@
 import { NextResponse } from 'next/server';
-import { COOKIE, adminToken, isAdmin } from '@/lib/adminAuth';
-import { timingSafeEqual } from 'crypto';
+import { isAllowedEmail, serverAuthClient } from '@/lib/adminAuth';
 
-/** GET -> { ok } según si la sesión está iniciada */
-export async function GET() {
-  return NextResponse.json({ ok: await isAdmin() });
-}
+export const dynamic = 'force-dynamic';
+const bad = (error: string, status: number) => NextResponse.json({ error }, { status });
 
+/** POST { email, password } -> inicia sesión con Supabase Auth (la sesión queda en cookies) */
 export async function POST(req: Request) {
-  const { password } = (await req.json().catch(() => ({}))) as { password?: string };
-  const real = process.env.ADMIN_PASSWORD ?? '';
-  const a = Buffer.from(String(password ?? '')), b = Buffer.from(real);
-  if (!real || a.length !== b.length || !timingSafeEqual(a, b))
-    return NextResponse.json({ error: 'Clave incorrecta' }, { status: 401 });
-  const res = NextResponse.json({ ok: true });
-  // La cookie "secure" sólo se guarda en https (Safari la descarta en http, p. ej. al entrar por la IP de la red local).
-  const https = req.headers.get('x-forwarded-proto') === 'https' || new URL(req.url).protocol === 'https:';
-  res.cookies.set(COOKIE, adminToken(), {
-    httpOnly: true, sameSite: 'lax', secure: https, path: '/', maxAge: 60 * 60 * 24 * 7,
-  });
-  return res;
+  const b = await req.json().catch(() => null);
+  const email = String(b?.email ?? '').trim();
+  const password = String(b?.password ?? '');
+  if (!email || !password) return bad('Completá tu email y tu clave.', 400);
+  try {
+    const auth = (await serverAuthClient()).auth;
+    const { data, error } = await auth.signInWithPassword({ email, password });
+    if (error?.status === 429) return bad('Demasiados intentos. Esperá unos minutos y probá de nuevo.', 429);
+    if (error?.code === 'invalid_credentials') return bad('Email o clave incorrectos.', 401);
+    if (error) throw error;
+    if (!isAllowedEmail(data.user?.email)) {
+      await auth.signOut({ scope: 'local' });
+      return bad('Esta cuenta no tiene acceso al panel.', 403);
+    }
+    return NextResponse.json({ ok: true });
+  } catch (e) {
+    console.error('[login]', e);
+    return bad('No se pudo iniciar sesión. Probá de nuevo en un rato.', 500);
+  }
 }
 
+/** DELETE -> cierra la sesión sólo en este dispositivo */
 export async function DELETE() {
-  const res = NextResponse.json({ ok: true });
-  res.cookies.delete(COOKIE);
-  return res;
+  try {
+    await (await serverAuthClient()).auth.signOut({ scope: 'local' });
+  } catch (e) {
+    console.error('[logout]', e);
+  }
+  return NextResponse.json({ ok: true });
 }

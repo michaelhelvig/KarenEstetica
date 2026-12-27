@@ -1,44 +1,33 @@
-# Karen Estética Canina — Sistema de turnos
+# Karen Estética Canina — Panel de turnos
 
-Next.js 15 (App Router) + Tailwind + Supabase + Mercado Pago + WhatsApp. Deploy en Vercel.
-Única dependencia de runtime extra: `@supabase/supabase-js`. Mercado Pago y WhatsApp se llaman con `fetch`.
+Next.js 16 (App Router) + Tailwind + Supabase (base, fotos y login). Deploy en Vercel: https://karenesteticacanina.vercel.app
+
+Es un sistema privado: no hay página pública. `/` lleva a `/admin` y, sin sesión, a `/admin/login`.
 
 ## Puesta en marcha
+1. **Base**: en Supabase > SQL Editor ejecutar `sql/schema.sql` y después `sql/fichas.sql`.
+2. **Usuario**: Supabase > Authentication > Users > *Add user* > *Create new user* (con *Auto Confirm User* marcado).
+3. **Variables**: `cp .env.example .env.local` y completarlas. En Vercel, las mismas en Settings > Environment Variables.
+4. `npm install` y `npm run dev` → http://localhost:3000
 
-1. **Supabase**: SQL Editor → pegar y ejecutar `supabase/schema.sql` (crea tablas, RLS, grants y datos de ejemplo).
-2. `cp .env.example .env.local` y completar las variables.
-3. `npm install` y `npm run dev` → http://localhost:3000 (panel de la dueña en `/admin`).
+## Login
+- Entra quien tenga usuario en Supabase Auth **y** su email en `ADMIN_EMAILS`. Sin esa variable no entra nadie.
+- `src/proxy.ts` protege las pantallas y renueva la sesión. Cada ruta de `/api/admin` comprueba `isAdmin()` por su cuenta.
+- No hay registro ni recuperación por email. Si se olvidan la clave: borrar el usuario en Supabase y crearlo de nuevo
+  con el mismo email. No se pierde nada: los turnos y las fichas no dependen del usuario.
 
-## Flujo
-1. La persona carga mascota/datos → elige día (verde = hay turnos, rojo = sin turnos) → elige hora.
-2. Se crea el turno en `pending` (reserva el horario 15 min) y se abre Mercado Pago.
-3. Mercado Pago llama a `/api/mp/webhook`; el servidor **verifica el pago contra la API de MP**, pasa el turno a `confirmed` y envía el WhatsApp a la dueña.
-4. Si pagan después de vencer los 15 min y el horario ya lo tomó otra persona, queda en `refund_pending` y la dueña recibe un aviso para devolver la seña.
-
-## Panel de la dueña (`/admin`)
-- **Calendario** (`/admin`): calendario, imagen para estados, próximos turnos, días cerrados y **Agendar turno** a mano
-  (queda confirmado; la seña SI/NO se guarda en `paid_at`).
+## Secciones
+- **Calendario** (`/admin`): calendario con historial, turnos, seña, días cerrados e imagen para estados.
+  La seña cobrada se guarda en `deposit_amount` y `paid_at`; sin `paid_at` = sin seña.
 - **Fichas** (`/admin/fichas`): datos, foto, comportamiento (+++ a ---) y visitas de cada perrito.
-  Requiere ejecutar una vez `sql/fichas.sql` en Supabase (crea `pets`, `pet_visits` y el bucket privado `pet-photos`).
-- Para sumar otra sección al side-bar: agregarla en `SECTIONS` (`src/components/admin/AdminShell.tsx`) y crear su carpeta en `src/app/admin`.
+- Para sumar otra: agregarla en `SECTIONS` (`src/components/admin/AdminShell.tsx`) y crear su carpeta en `src/app/admin`.
 
 ## Configuración desde Supabase (Table Editor)
-- `settings`: seña (`deposit_amount`), duración del turno (`slot_minutes`), días hacia adelante, anticipación mínima.
+- `settings`: duración del turno (`slot_minutes`), y hasta cuántos días adelante y con qué anticipación aparecen horarios
+  en la imagen para estados.
 - `schedule`: horarios por día (0 = domingo … 6 = sábado). Varios rangos por día permitidos. Sin filas = cerrado.
 - `services`: servicios del desplegable.
-- Días cerrados: desde `/admin` (o tabla `blocked_days`).
 
-## Mercado Pago en local
-El webhook y el retorno automático requieren una URL pública **https**. En `localhost` el pago funciona pero el turno
-**no se confirma solo**. Opciones: probar con un túnel (`ngrok http 3000`, poniendo esa URL en `NEXT_PUBLIC_SITE_URL`) o
-probar directamente en Vercel. Usá credenciales y usuarios de prueba de MP para testear sin dinero real.
-
-## WhatsApp
-- `callmebot` (default, gratis): la dueña manda "I allow callmebot to send me messages" al número de CallMeBot y recibe su apikey.
-- `cloud`: WhatsApp Cloud API de Meta. Para escribir sin conversación previa de las últimas 24 h hay que usar una
-  plantilla aprobada (`WHATSAPP_TEMPLATE`, 5 variables: mascota, dueño, teléfono, fecha, hora; idioma `es_AR`).
-
-## Vercel
-Cargar las mismas variables de `.env.example` en Project Settings → Environment Variables, con `NEXT_PUBLIC_SITE_URL`
-apuntando al dominio final. Configurar en MP (si se usa el panel de Webhooks) la URL `https://TU-DOMINIO/api/mp/webhook`
-con el evento *Pagos*; no hace falta si se usa el `notification_url` que ya envía el código.
+## Restos de la etapa con reservas online
+Los turnos que entraron por la página se conservan. Por eso siguen existiendo `mp_payment_id` y los estados
+`pending`, `expired` y `refund_pending` ("Devolver seña").

@@ -155,79 +155,79 @@ export default function PetForm({ pet, onSaved, onCancel }: { pet?: Pet; onSaved
 
   return (
     <>
-      <form onSubmit={save} className="space-y-6 rounded-3xl bg-white p-5 shadow-sm sm:p-7">
-        <div className="flex items-center gap-4">
-          <button type="button" onClick={() => file.current?.click()} aria-label={preview ? 'Cambiar foto' : 'Agregar foto'}
-            className="grid h-28 w-28 shrink-0 place-items-center overflow-hidden rounded-2xl bg-rose-soft text-4xl">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            {preview ? <img src={preview} alt="" className="h-full w-full object-cover" /> : <span aria-hidden>🐶</span>}
-          </button>
-          <div className="flex flex-col items-start gap-2">
-            <button type="button" onClick={() => file.current?.click()} className={btnGhost}>{preview ? 'Cambiar foto' : 'Agregar foto'}</button>
-            {preview && (
-              <div className="flex gap-4 text-sm">
-                <button type="button" onClick={() => { setError(''); setCropping(source); }} className="px-1 py-1 underline">Encuadrar</button>
-                <button type="button" aria-label="Quitar foto" onClick={() => { setPhoto(null); setPreview(null); setSource(null); }} className="px-1 py-1 underline">Quitar</button>
-              </div>
-            )}
-          </div>
-          <input ref={file} type="file" accept="image/*" onChange={pick} aria-label="Foto del perrito" tabIndex={-1} className="sr-only" />
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label className={label} htmlFor="p-name">Nombre del perrito</label>
-            <input id="p-name" required maxLength={60} autoComplete="off" value={f.name} onChange={set('name')} className={field} />
-          </div>
-          <div>
-            <label className={label} htmlFor="p-owner">Nombre del dueño</label>
-            <input id="p-owner" maxLength={80} autoComplete="off" value={f.owner_name} onChange={set('owner_name')} className={field} />
-          </div>
-          <div>
-            <label className={label} htmlFor="p-phone">Celular</label>
-            <input id="p-phone" type="tel" maxLength={30} autoComplete="off" value={f.phone} onChange={set('phone')} className={field} />
-          </div>
-          <div>
-            <label className={label} htmlFor="p-address">Dirección <span className="font-normal text-ink/60">(opcional)</span></label>
-            <input id="p-address" maxLength={200} autoComplete="off" value={f.address} onChange={set('address')} className={field} />
-          </div>
-          <div>
-            <label className={label} htmlFor="p-fee">Valor de traslado ($) <span className="font-normal text-ink/60">(opcional)</span></label>
-            <input id="p-fee" inputMode="numeric" autoComplete="off" value={thousands(f.fee)} onChange={(e) => setF((x) => ({ ...x, fee: digits(e.target.value) }))} className={field} />
-          </div>
-          <fieldset>
-            <legend className={label}>Tamaño</legend>
-            <div className="grid grid-cols-3 gap-2">
-              {SIZES.map((s) => (
-                <button key={s} type="button" aria-pressed={f.size === s} onClick={() => setF((x) => ({ ...x, size: x.size === s ? '' : s }))}
-                  className={`rounded-xl border-2 py-2 font-semibold transition ${f.size === s ? 'border-rose bg-rose text-white' : 'border-ink/10 hover:border-rose'}`}>{s}</button>
-              ))}
+    <form onSubmit={save} className="space-y-6 rounded-3xl bg-white p-5 shadow-sm sm:p-7">
+      <div className="flex items-center gap-4">
+        <button type="button" onClick={() => file.current?.click()} aria-label={preview ? 'Cambiar foto' : 'Agregar foto'}
+          className="grid h-28 w-28 shrink-0 place-items-center overflow-hidden rounded-2xl bg-rose-soft text-4xl">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {preview ? <img src={preview} alt="" className="h-full w-full object-cover" /> : <span aria-hidden>🐶</span>}
+        </button>
+        <div className="flex flex-col items-start gap-2">
+          <button type="button" onClick={() => file.current?.click()} className={btnGhost}>{preview ? 'Cambiar foto' : 'Agregar foto'}</button>
+          {preview && (
+            <div className="flex gap-4 text-sm">
+              <button type="button" onClick={() => { setError(''); setCropping(source); }} className="px-1 py-1 underline">Encuadrar</button>
+              <button type="button" aria-label="Quitar foto" onClick={() => { setPhoto(null); setPreview(null); setSource(null); }} className="px-1 py-1 underline">Quitar</button>
             </div>
-          </fieldset>
+          )}
         </div>
+        <input ref={file} type="file" accept="image/*" onChange={pick} aria-label="Foto del perrito" tabIndex={-1} className="sr-only" />
+      </div>
 
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label className={label} htmlFor="p-name">Nombre del perrito</label>
+          <input id="p-name" required maxLength={60} autoComplete="off" value={f.name} onChange={set('name')} className={field} />
+        </div>
+        <div>
+          <label className={label} htmlFor="p-owner">Nombre del dueño</label>
+          <input id="p-owner" maxLength={80} autoComplete="off" value={f.owner_name} onChange={set('owner_name')} className={field} />
+        </div>
+        <div>
+          <label className={label} htmlFor="p-phone">Celular</label>
+          <input id="p-phone" type="tel" maxLength={30} autoComplete="off" value={f.phone} onChange={set('phone')} className={field} />
+        </div>
+        <div>
+          <label className={label} htmlFor="p-address">Dirección <span className="font-normal text-ink/60">(opcional)</span></label>
+          <input id="p-address" maxLength={200} autoComplete="off" value={f.address} onChange={set('address')} className={field} />
+        </div>
+        <div>
+          <label className={label} htmlFor="p-fee">Valor de traslado ($) <span className="font-normal text-ink/60">(opcional)</span></label>
+          <input id="p-fee" inputMode="numeric" autoComplete="off" value={thousands(f.fee)} onChange={(e) => setF((x) => ({ ...x, fee: digits(e.target.value) }))} className={field} />
+        </div>
         <fieldset>
-          <legend className={label}>Comportamiento</legend>
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-            {BEHAVIORS.map((b) => (
-              <button key={b.value} type="button" aria-pressed={f.behavior === b.value} aria-label={b.label} onClick={() => setF((x) => ({ ...x, behavior: x.behavior === b.value ? '' : b.value }))}
-                className={`rounded-xl border-2 py-2 text-2xl font-bold leading-none transition ${f.behavior === b.value ? `${behaviorTone(b.value)} border-current` : 'border-ink/10 text-ink/60 hover:border-ink/30'}`}>{minus(b.value)}</button>
+          <legend className={label}>Tamaño</legend>
+          <div className="grid grid-cols-3 gap-2">
+            {SIZES.map((s) => (
+              <button key={s} type="button" aria-pressed={f.size === s} onClick={() => setF((x) => ({ ...x, size: x.size === s ? '' : s }))}
+                className={`rounded-xl border-2 py-2 font-semibold transition ${f.size === s ? 'border-rose bg-rose text-white' : 'border-ink/10 hover:border-rose'}`}>{s}</button>
             ))}
           </div>
         </fieldset>
+      </div>
 
-        {error && <p role="alert" className="rounded-lg bg-red-100 px-3 py-2 text-sm text-red-800">{error}</p>}
-        <div className="flex justify-end gap-2">
-          <button type="button" onClick={onCancel} className={btnGhost}>Volver</button>
-          <button disabled={busy} className={btnPrimary}>{busy ? 'Guardando…' : 'Guardar'}</button>
+      <fieldset>
+        <legend className={label}>Comportamiento</legend>
+        <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+          {BEHAVIORS.map((b) => (
+            <button key={b.value} type="button" aria-pressed={f.behavior === b.value} aria-label={b.label} onClick={() => setF((x) => ({ ...x, behavior: x.behavior === b.value ? '' : b.value }))}
+              className={`rounded-xl border-2 py-2 text-2xl font-bold leading-none transition ${f.behavior === b.value ? `${behaviorTone(b.value)} border-current` : 'border-ink/10 text-ink/60 hover:border-ink/30'}`}>{minus(b.value)}</button>
+          ))}
         </div>
-      </form>
-      {/* Fuera del formulario, para que sus controles no lo envíen. */}
-      {cropping && (
-        <Cropper src={cropping} onCancel={closeCrop}
-          onDone={(blob) => { setPhoto(blob); setPreview(URL.createObjectURL(blob)); setSource(cropping); setCropping(null); }}
-          onError={() => { closeCrop(); setError('No pudimos abrir esa foto. Probá con otra, en JPG o PNG.'); }} />
-      )}
+      </fieldset>
+
+      {error && <p role="alert" className="rounded-lg bg-red-100 px-3 py-2 text-sm text-red-800">{error}</p>}
+      <div className="flex justify-end gap-2">
+        <button type="button" onClick={onCancel} className={btnGhost}>Volver</button>
+        <button disabled={busy} className={btnPrimary}>{busy ? 'Guardando…' : 'Guardar'}</button>
+      </div>
+    </form>
+    {/* Fuera del formulario, para que sus controles no lo envíen. */}
+    {cropping && (
+      <Cropper src={cropping} onCancel={closeCrop}
+        onDone={(blob) => { setPhoto(blob); setPreview(URL.createObjectURL(blob)); setSource(cropping); setCropping(null); }}
+        onError={() => { closeCrop(); setError('No pudimos abrir esa foto. Probá con otra, en JPG o PNG.'); }} />
+    )}
     </>
   );
 }

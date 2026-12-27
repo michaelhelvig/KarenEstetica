@@ -106,32 +106,32 @@ export default function PushToggle() {
         <span aria-hidden className="text-ink/50 transition-transform group-open:rotate-180">▾</span>
       </summary>
       <div className="space-y-2 px-3 pb-3">
-        {state === 'insecure' && <p className={note}>Las notificaciones solo funcionan si la página se abre por <b>https://</b> (Deploy ya hecho). Estás entrando por una dirección <b>http://</b>, que el celular no considera segura. Abrí el sitio por https y, en iPhone, volvé a agregar la app a inicio desde esa dirección.</p>}
-        {state === 'ios-install' && <p className={note}>En iPhone, primero agregá esta app a la pantalla de inicio (Compartir → “Agregar a inicio”) y abrila desde el ícono. Ahí vas a poder activar las notificaciones.</p>}
-        {state === 'nokey' && <p className={note}>Faltan configurar las claves de notificaciones (VAPID) en el servidor.</p>}
-        {state === 'unsupported' && (
-          <div className="space-y-1">
-            <p className={note}>Este dispositivo o navegador no permite notificaciones. En iPhone hace falta iOS 16.4 o más nuevo y abrir la app desde su ícono de inicio; si ya la tenías instalada, borrala y volvé a agregarla desde Safari entrando a /admin. En computadora probá con Chrome o Edge.</p>
-            {detail && <p className="text-xs text-ink/50">{detail}</p>}
+      {state === 'insecure' && <p className={note}>Las notificaciones solo funcionan si la página se abre por <b>https://</b> (Deploy ya hecho). Estás entrando por una dirección <b>http://</b>, que el celular no considera segura. Abrí el sitio por https y, en iPhone, volvé a agregar la app a inicio desde esa dirección.</p>}
+      {state === 'ios-install' && <p className={note}>En iPhone, primero agregá esta app a la pantalla de inicio (Compartir → “Agregar a inicio”) y abrila desde el ícono. Ahí vas a poder activar las notificaciones.</p>}
+      {state === 'nokey' && <p className={note}>Faltan configurar las claves de notificaciones (VAPID) en el servidor.</p>}
+      {state === 'unsupported' && (
+        <div className="space-y-1">
+          <p className={note}>Este dispositivo o navegador no permite notificaciones. En iPhone hace falta iOS 16.4 o más nuevo y abrir la app desde su ícono de inicio; si ya la tenías instalada, borrala y volvé a agregarla desde Safari entrando a /admin. En computadora probá con Chrome o Edge.</p>
+          {detail && <p className="text-xs text-ink/50">{detail}</p>}
+        </div>
+      )}
+      {state === 'denied' && <p className={note}>Las notificaciones están bloqueadas. Activalas desde los ajustes del navegador o del sistema para este sitio y volvé a intentar.</p>}
+      {state === 'off' && (
+        <div className="space-y-2">
+          <p className={note}>Recibí un aviso en este dispositivo cada vez que entre un turno nuevo.</p>
+          <button onClick={enable} disabled={busy} className={`${btn} bg-rose text-white hover:bg-rose-dark`}>🔔 Activar notificaciones</button>
+        </div>
+      )}
+      {state === 'on' && (
+        <div className="space-y-2">
+          <p className="text-sm font-semibold text-green-700">✓ Notificaciones activadas en este dispositivo</p>
+          <div className="flex gap-2">
+            <button onClick={test} disabled={busy} className={`${btn} bg-rose text-white hover:bg-rose-dark`}>Enviar prueba</button>
+            <button onClick={disable} disabled={busy} className={`${btn} border-2 border-ink/15`}>Desactivar</button>
           </div>
-        )}
-        {state === 'denied' && <p className={note}>Las notificaciones están bloqueadas. Activalas desde los ajustes del navegador o del sistema para este sitio y volvé a intentar.</p>}
-        {state === 'off' && (
-          <div className="space-y-2">
-            <p className={note}>Recibí un aviso en este dispositivo cada vez que entre un turno nuevo.</p>
-            <button onClick={enable} disabled={busy} className={`${btn} bg-rose text-white hover:bg-rose-dark`}>🔔 Activar notificaciones</button>
-          </div>
-        )}
-        {state === 'on' && (
-          <div className="space-y-2">
-            <p className="text-sm font-semibold text-green-700">✓ Notificaciones activadas en este dispositivo</p>
-            <div className="flex gap-2">
-              <button onClick={test} disabled={busy} className={`${btn} bg-rose text-white hover:bg-rose-dark`}>Enviar prueba</button>
-              <button onClick={disable} disabled={busy} className={`${btn} border-2 border-ink/15`}>Desactivar</button>
-            </div>
-          </div>
-        )}
-        {msg && <p className={note}>{msg}</p>}
+        </div>
+      )}
+      {msg && <p className={note}>{msg}</p>}
       </div>
     </details>
   );

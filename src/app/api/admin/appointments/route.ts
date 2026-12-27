@@ -3,7 +3,7 @@ import { db } from '@/lib/supabase';
 import { isAdmin } from '@/lib/adminAuth';
 import { expireStale, loadConfig } from '@/lib/availability';
 import { isTime, nowAR } from '@/lib/dates';
-import { isRealDate } from '@/lib/pets';
+import { isRealDate, toAmount } from '@/lib/pets';
 
 export const dynamic = 'force-dynamic';
 const bad = (error: string, status = 400) => NextResponse.json({ error }, { status });
@@ -16,20 +16,21 @@ export async function POST(req: Request) {
   const ownerName = String(b?.ownerName ?? '').trim().slice(0, 80);
   const phone = String(b?.phone ?? '').replace(/[^\d+]/g, '').slice(0, 20);
   const service = String(b?.service ?? '').trim().slice(0, 80);
-  const { date, time, depositPaid } = b ?? {};
+  const { date, time } = b ?? {};
+  const deposit = b?.deposit === null ? null : toAmount(b?.deposit) || undefined; // null = no dejó seña
 
   if (!petName || !ownerName) return bad('Completá el nombre del perrito y del dueño.');
   if (!isRealDate(date) || date < nowAR().date) return bad('Elegí una fecha de hoy en adelante.');
   if (!isTime(time) || time > '23:59' || time.slice(3) > '59') return bad('Elegí un horario.');
-  if (typeof depositPaid !== 'boolean') return bad('Indicá si abonó la seña.');
+  if (deposit === undefined) return bad('Indicá si abonó la seña y cuánto dejó.');
 
   try {
     await expireStale();
     const config = await loadConfig();
     const { error } = await db().from('appointments').insert({
       pet_name: petName, owner_name: ownerName, phone, service: service || null,
-      appt_date: date, appt_time: time, deposit_amount: config.deposit_amount,
-      status: 'confirmed', paid_at: depositPaid ? new Date().toISOString() : null,
+      appt_date: date, appt_time: time, deposit_amount: deposit ?? config.deposit_amount,
+      status: 'confirmed', paid_at: deposit ? new Date().toISOString() : null,
     });
     if (error?.code === '23505') return bad('Ya hay un turno en ese horario. Elegí otro.', 409);
     if (error) throw error;

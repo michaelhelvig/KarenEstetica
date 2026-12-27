@@ -1,6 +1,6 @@
 export type StatusSlot = { time: string; free: boolean };
 export type StatusDay = { date: string; weekday: number; closed: boolean; slots: StatusSlot[] };
-export type StatusOptions = { strike: boolean; host: string; displayFont: string; bodyFont: string };
+export type StatusOptions = { strike: boolean; displayFont: string; bodyFont: string };
 
 const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
 const MESES = ['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'];
@@ -45,7 +45,7 @@ export function drawStatusImage(canvas: HTMLCanvasElement, days: StatusDay[], o:
   });
   const heights = rows.map((r) => Math.max(128, r * CHIP_H + (r - 1) * GAP + 2 * CARD_PAD));
   const cardsH = heights.reduce((a, b) => a + b, 0) + Math.max(0, days.length - 1) * CARD_GAP;
-  const contentH = HEADER_H + cardsH + 70 + 36 + 90;
+  const contentH = HEADER_H + cardsH + (o.strike ? 80 : 0); // 80: aclaración del pie
   const H = Math.max(MIN_H, contentH + 80);
   const oy = (H - contentH) / 2;
   canvas.width = W;
@@ -131,18 +131,10 @@ export function drawStatusImage(canvas: HTMLCanvasElement, days: StatusDay[], o:
   });
 
   // --- pie ---
-  const fy = y - CARD_GAP + 70;
-  ctx.textAlign = 'center';
   if (o.strike) {
+    ctx.textAlign = 'center';
     ctx.fillStyle = 'rgba(255,255,255,0.8)';
     ctx.font = `600 28px ${o.bodyFont}`;
-    ctx.fillText('Los horarios tachados ya están reservados', W / 2, fy);
+    ctx.fillText('Los horarios tachados ya están reservados', W / 2, y - CARD_GAP + 70);
   }
-  rr(ctx, (W - 780) / 2, fy + 36, 780, 90, 45);
-  ctx.fillStyle = '#FFE3A8';
-  ctx.fill();
-  ctx.fillStyle = '#8A2F55';
-  const cta = `Sacá tu turno en ${o.host}`;
-  fit(ctx, cta, 800, 38, o.displayFont, 720);
-  ctx.fillText(cta, W / 2, fy + 36 + 58);
 }

@@ -54,7 +54,7 @@ export default function StatusImageMaker() {
           2500,
         );
         const canvas = document.createElement('canvas');
-        drawStatusImage(canvas, days, { strike, host: window.location.host, displayFont, bodyFont });
+        drawStatusImage(canvas, days, { strike, displayFont, bodyFont });
         const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/png'));
         if (!blob) throw new Error('sin imagen');
         if (!alive) return;

@@ -1,8 +1,9 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { api, btnGhost, btnPrimary, fmt, input, label, todayAR } from '@/lib/adminUi';
+import { api, btnGhost, btnPrimary, digits, fmt, input, label, thousands, todayAR } from '@/lib/adminUi';
 import DateField from './DateField';
 import type { DayInfo } from './MonthCalendar';
+import TimeField from './TimeField';
 import type { PetSummary } from '@/lib/pets';
 
 type Day = { times: string[]; taken: { time: string; pet: string }[]; closed: boolean; minutes: number };
@@ -25,6 +26,7 @@ export default function ManualBooking({ initialDate, services, info, onClose, on
   const [time, setTime] = useState('');
   const [custom, setCustom] = useState(false);
   const [deposit, setDeposit] = useState<boolean | null>(null);
+  const [depositAmount, setDepositAmount] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -51,8 +53,9 @@ export default function ManualBooking({ initialDate, services, info, onClose, on
     e.preventDefault(); setError('');
     if (!time) return setError('Elegí un horario.');
     if (deposit === null) return setError('Indicá si abonó la seña: SI o NO.');
+    if (deposit && !Number(depositAmount)) return setError('Completá cuánto dejó de seña.');
     setBusy(true);
-    const r = await api('/api/admin/appointments', 'POST', { petName, ownerName, phone, service, date, time, depositPaid: deposit });
+    const r = await api('/api/admin/appointments', 'POST', { petName, ownerName, phone, service, date, time, deposit: deposit ? Number(depositAmount) : null });
     setBusy(false);
     if (r.error) return setError(r.error);
     onSaved(date);
@@ -105,7 +108,7 @@ export default function ManualBooking({ initialDate, services, info, onClose, on
         <fieldset>
           <legend className={label}>Horario</legend>
           {!day && !error && <p className="text-sm text-ink/60">Buscando horarios…</p>}
-          {noGrid && <p className="mb-2 text-sm text-ink/70">El {fmt(date)} {day.closed ? 'está marcado como cerrado' : 'no hay horario de atención'}. Si igual lo querés agendar, escribí la hora.</p>}
+          {noGrid && <p className="mb-2 text-sm text-ink/70">El {fmt(date)} {day.closed ? 'está marcado como cerrado' : 'no hay horario de atención'}. Si igual lo querés agendar, elegí la hora.</p>}
           {day && !showCustom && (
             <div className="grid grid-cols-4 gap-2">
               {day.times.map((t) => {
@@ -117,7 +120,7 @@ export default function ManualBooking({ initialDate, services, info, onClose, on
               })}
             </div>
           )}
-          {day && showCustom && <input type="time" aria-label="Hora del turno" value={time} onChange={(e) => setTime(e.target.value)} className={input} />}
+          {day && showCustom && <TimeField label="Hora del turno" value={time} onChange={setTime} />}
           {clash && <p className="mt-2 text-sm font-semibold text-amber-700">Se superpone con el turno de {clash.pet} ({clash.time}).</p>}
           {day && !noGrid && (
             <button type="button" onClick={() => { setCustom((c) => !c); setTime(''); }} className="mt-2 block py-1 text-sm underline">
@@ -134,6 +137,12 @@ export default function ManualBooking({ initialDate, services, info, onClose, on
                 className={`rounded-xl border-2 py-2.5 font-semibold transition ${deposit === v ? (v ? 'border-green-700 bg-green-700 text-white' : 'border-ink bg-ink text-white') : 'border-ink/15 hover:border-ink/30'}`}>{text}</button>
             ))}
           </div>
+          {deposit && (
+            <div className="mt-3">
+              <label className={label} htmlFor="mb-deposit">¿Cuánto dejó? ($)</label>
+              <input id="mb-deposit" autoFocus inputMode="numeric" autoComplete="off" value={thousands(depositAmount)} onChange={(e) => setDepositAmount(digits(e.target.value))} className={`${input} w-44`} />
+            </div>
+          )}
         </fieldset>
 
         {error && <p role="alert" className="rounded-lg bg-red-100 px-3 py-2 text-sm text-red-800">{error}</p>}

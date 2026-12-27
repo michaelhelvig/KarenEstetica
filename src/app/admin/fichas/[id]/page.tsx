@@ -5,6 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import Behavior from '@/components/admin/Behavior';
 import DateField from '@/components/admin/DateField';
 import PetForm from '@/components/admin/PetForm';
+import { useConfirm } from '@/components/admin/useConfirm';
 import { api, btnGhost, btnPrimary, digits, fmt, input, label, money, thousands, todayAR, waLink } from '@/lib/adminUi';
 import { photoUrl, type Pet, type Visit } from '@/lib/pets';
 
@@ -19,6 +20,7 @@ export default function Ficha() {
   const [date, setDate] = useState(todayAR);
   const [amount, setAmount] = useState('');
   const [service, setService] = useState('');
+  const [ask, confirmDialog] = useConfirm();
 
   const load = useCallback(async () => {
     const r = await api<{ pet: Pet; visits: Visit[] }>(url);
@@ -49,7 +51,7 @@ export default function Ficha() {
     return true;
   }
   async function remove() {
-    if (!confirm(`¿Borrar la ficha de ${pet.name}? Se borran también su foto y sus visitas. No se puede deshacer.`)) return;
+    if (!(await ask({ title: `¿Borrar la ficha de ${pet.name}?`, text: 'Se borran también su foto y sus visitas. No se puede deshacer.', yes: 'Sí, borrar' }))) return;
     if (await change(url, 'DELETE')) router.replace('/admin/fichas');
   }
   async function addVisit(e: React.FormEvent) {
@@ -57,7 +59,7 @@ export default function Ficha() {
     if (await change(`${url}/visits`, 'POST', { date, amount: Number(amount), service })) { setAmount(''); setService(''); setDate(todayAR()); load(); }
   }
   async function removeVisit(v: Visit) {
-    if (!confirm(`¿Borrar la visita del ${fmt(v.visit_date)} (${money(v.amount)})?`)) return;
+    if (!(await ask({ title: '¿Borrar esta visita?', text: `Es la del ${fmt(v.visit_date)}, por ${money(v.amount)}. No se puede deshacer.`, yes: 'Sí, borrar' }))) return;
     if (await change(`${url}/visits`, 'DELETE', { visitId: v.id })) load();
   }
 
@@ -120,7 +122,7 @@ export default function Ficha() {
                     <span><span className="text-sm text-ink/70">Fecha de visita:</span> {fmt(v.visit_date)}</span>
                     <span><span className="text-sm text-ink/70">Valor cobrado:</span> <b className="font-semibold">{money(v.amount)}</b></span>
                   </div>
-                  <button type="button" disabled={busy} onClick={() => removeVisit(v)} aria-label={`Borrar visita del ${fmt(v.visit_date)}`} className="h-10 w-10 rounded-xl text-ink/60 hover:bg-white hover:text-red-700">✕</button>
+                <button type="button" disabled={busy} onClick={() => removeVisit(v)} aria-label={`Borrar visita del ${fmt(v.visit_date)}`} className="h-10 w-10 rounded-xl text-ink/60 hover:bg-white hover:text-red-700">✕</button>
                 </div>
                 {v.service && <p className="mt-1 whitespace-pre-line break-words border-t border-rose/20 pb-1 pr-2 pt-2 text-sm"><span className="text-ink/70">Servicio realizado:</span> {v.service}</p>}
               </li>
@@ -128,6 +130,7 @@ export default function Ficha() {
           </ul>
         )}
       </section>
+      {confirmDialog}
     </div>
   );
 }

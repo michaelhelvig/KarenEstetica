@@ -9,8 +9,9 @@ export const viewport: Viewport = { width: 'device-width', initialScale: 1, them
 
 export const metadata: Metadata = {
   icons: { icon: '/icons/icon-192.png', apple: '/icons/icon-192.png' },
-  title: 'Karen Estética Canina | Sacá tu turno',
-  description: 'Reservá online el turno de baño y corte para tu mascota. Elegí día y horario y confirmá con una seña por Mercado Pago.',
+  title: 'Karen Estética Canina',
+  description: 'Panel privado de Karen Estética Canina.',
+  robots: { index: false, follow: false },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

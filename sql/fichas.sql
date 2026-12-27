@@ -24,6 +24,8 @@ create table if not exists public.pet_visits (
   amount     numeric(10,2) not null check (amount >= 0),
   created_at timestamptz not null default now()
 );
+-- Qué se le hizo, herramientas usadas, etc. (se agrega también si la tabla ya existía)
+alter table public.pet_visits add column if not exists service text;
 create index if not exists pet_visits_pet_idx on public.pet_visits (pet_id, visit_date desc);
 
 -- Son datos personales: sin políticas => nadie accede desde el navegador, sólo el backend (service_role).

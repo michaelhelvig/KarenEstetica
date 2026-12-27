@@ -9,7 +9,7 @@ export type DayInfo = { counts: Record<string, number>; refunds: Set<string>; bl
 
 /**
  * Calendario mensual del panel. Lo usan la sección Calendario y los campos de fecha.
- * - `info`: colorea según la cantidad de turnos y tacha los días cerrados.
+ * - `info`: colorea según la cantidad de turnos y tacha los días cerrados. Los días pasados van en gris, con su cantidad.
  * - `compact`: versión chica para el calendario flotante.
  * - `min` / `max`: días que se pueden elegir. `firstMonth`: hasta qué mes se puede volver.
  */
@@ -47,14 +47,15 @@ export default function MonthCalendar({ ym, onYm, value, onSelect, info, min, ma
           const out = (!!min && date < min) || (!!max && date > max);
           const isBlocked = !!info?.blocked.has(date);
           const k = info?.counts[date] ?? 0;
-          const faded = out || (!!info && date < today);
+          const past = !!info && date < today;
           // 1-2 turnos: rosa | 3-4: amarillo | 5 o más: rojo
-          const cls = isBlocked ? 'bg-ink/15 text-ink/40 line-through'
+          const cls = past ? (k ? 'bg-ink/5 text-ink/60 hover:bg-ink/10' : 'text-ink/25')
+            : isBlocked ? 'bg-ink/15 text-ink/40 line-through'
             : k >= 5 ? 'bg-red-400 text-white hover:bg-red-500'
               : k >= 3 ? 'bg-yellow-200 text-ink hover:bg-yellow-300'
                 : k >= 1 ? 'bg-rose/20 text-ink hover:bg-rose/30'
-                  : faded ? 'text-ink/25' : 'bg-blush text-ink/70 hover:bg-rose/10';
-          const badge = k >= 5 ? 'bg-red-600' : k >= 3 ? 'bg-yellow-700' : 'bg-rose-dark';
+                  : out ? 'text-ink/25' : 'bg-blush text-ink/70 hover:bg-rose/10';
+          const badge = past ? 'bg-ink/60' : k >= 5 ? 'bg-red-600' : k >= 3 ? 'bg-yellow-700' : 'bg-rose-dark';
           return (
             <button key={date} type="button" disabled={out} onClick={() => onSelect(date)} aria-pressed={value === date}
               aria-label={`${n} de ${MESES[m - 1]}${info ? `: ${isBlocked ? 'cerrado' : `${k} turnos`}` : ''}`}

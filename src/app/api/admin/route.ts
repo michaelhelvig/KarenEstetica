@@ -11,9 +11,9 @@ const deny = () => NextResponse.json({ error: 'No autorizado' }, { status: 401 }
 const FIELDS = 'id,pet_name,owner_name,phone,service,appt_date,appt_time,status,deposit_amount,paid_at,mp_payment_id,pet_id';
 
 /**
- * GET                -> turnos de hoy en adelante, días cerrados, servicios y `firstDate` (el turno más viejo)
+ * GET                -> turnos de hoy en adelante, visitas de hoy, días cerrados, servicios y `firstDate` (el turno más viejo)
  * GET ?day=YYYY-MM-DD -> todos los turnos de ese día
- * GET ?month=YYYY-MM -> historial: turnos ya pasados de ese mes
+ * GET ?month=YYYY-MM -> historial: turnos ya pasados de ese mes, y las visitas cargadas en las fichas
  */
 export async function GET(req: Request) {
   if (!(await isAdmin())) return deny();
@@ -23,7 +23,7 @@ export async function GET(req: Request) {
   if (month !== null) return history(month);
   await expireStale(); // reservas de la vieja página pública que quedaron sin pagar
   const today = nowAR().date;
-  const [appts, blocked, services, first, off] = await Promise.all([
+  const [appts, blocked, services, first, off, visits] = await Promise.all([
     db().from('appointments').select(FIELDS)
       .gte('appt_date', today).in('status', ['confirmed', 'pending', 'refund_pending'])
       .order('appt_date').order('appt_time'),
@@ -31,6 +31,7 @@ export async function GET(req: Request) {
     db().from('services').select('name').eq('active', true).order('sort_order'),
     db().from('appointments').select('appt_date').in('status', ['confirmed', 'refund_pending']).order('appt_date').limit(1),
     offWeekdays(),
+    db().from('pet_visits').select('pet_id,visit_date').gte('visit_date', today),
   ]);
   if (appts.error) {
     console.error('[admin] ¿ejecutaste sql/turnos_fichas.sql?', appts.error);
@@ -38,7 +39,7 @@ export async function GET(req: Request) {
   }
   return NextResponse.json({
     appointments: appts.data, blocked: blocked.data ?? [], services: (services.data ?? []).map((s) => s.name),
-    offWeekdays: off, firstDate: first.data?.[0]?.appt_date ?? null,
+    visits: visits.data ?? [], offWeekdays: off, firstDate: first.data?.[0]?.appt_date ?? null,
   });
 }
 
@@ -58,14 +59,18 @@ async function history(month: string) {
   const from = `${month}-01`;
   const next = `${addDays(from, 31).slice(0, 7)}-01`; // primer día del mes siguiente
   const today = nowAR().date;
-  const { data, error } = await db().from('appointments').select(FIELDS)
-    .gte('appt_date', from).lt('appt_date', next < today ? next : today).in('status', ['confirmed', 'refund_pending'])
-    .order('appt_date').order('appt_time');
+  const until = next < today ? next : today;
+  const [{ data, error }, visits] = await Promise.all([
+    db().from('appointments').select(FIELDS)
+      .gte('appt_date', from).lt('appt_date', until).in('status', ['confirmed', 'refund_pending'])
+      .order('appt_date').order('appt_time'),
+    db().from('pet_visits').select('pet_id,visit_date').gte('visit_date', from).lt('visit_date', until),
+  ]);
   if (error) {
     console.error('[history]', error);
     return NextResponse.json({ error: 'No se pudo cargar el historial de turnos.' }, { status: 500 });
   }
-  return NextResponse.json({ appointments: data });
+  return NextResponse.json({ appointments: data, visits: visits.data ?? [] });
 }
 
 export async function POST(req: Request) {

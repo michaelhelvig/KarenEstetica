@@ -112,7 +112,7 @@ export default function Ficha() {
                 {v.photo_path && (
                   <button type="button" onClick={() => setViewing(v)} aria-label={`Ver foto de la visita del ${fmt(v.visit_date)}`} className="mb-2 mt-2 block h-28 w-28 overflow-hidden rounded-xl bg-rose-soft">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={visitPhotoUrl(pet.id, v)!} alt="" loading="lazy" className="h-full w-full object-cover" />
+                    <img src={`${visitPhotoUrl(pet.id, v)}?recorte=1`} alt="" loading="lazy" className="h-full w-full object-cover" />
                   </button>
                 )}
               </li>

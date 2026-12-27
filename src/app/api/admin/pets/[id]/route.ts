@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/supabase';
 import { isAdmin } from '@/lib/adminAuth';
 import { isUuid, parsePet } from '@/lib/pets';
-import { removePhotos } from '@/lib/petPhotos';
+import { removePhotos, visitFiles } from '@/lib/petPhotos';
 
 export const dynamic = 'force-dynamic';
 type Ctx = { params: Promise<{ id: string }> };
@@ -43,6 +43,6 @@ export async function DELETE(_: Request, { params }: Ctx) {
   const visits = await db().from('pet_visits').select('photo_path').eq('pet_id', id).not('photo_path', 'is', null);
   const { data, error } = await db().from('pets').delete().eq('id', id).select('photo_path').maybeSingle();
   if (error) return fail(error, 'No se pudo borrar la ficha.');
-  await removePhotos(data?.photo_path, ...(visits.data ?? []).map((v) => v.photo_path));
+  await removePhotos(data?.photo_path, ...(visits.data ?? []).flatMap((v) => visitFiles(v.photo_path)));
   return NextResponse.json({ ok: true });
 }

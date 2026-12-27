@@ -12,9 +12,11 @@ import { api, btnPrimary, fmt, money, todayAR, waLink } from '@/lib/adminUi';
 import { isRealDate, petOf, type PetSummary } from '@/lib/pets';
 
 type Appt = { id: string; pet_name: string; owner_name: string; phone: string; service: string | null; appt_date: string; appt_time: string; status: string; deposit_amount: number; paid_at: string | null; mp_payment_id: string | null; pet_id: string | null };
+type VisitDay = { pet_id: string; visit_date: string };
 type Blocked = { day: string; reason: string | null };
 
-const STATUS: Record<string, string> = { confirmed: 'Confirmado', pending: 'Esperando pago', refund_pending: 'Devolver seña' };
+// Sólo los estados que piden hacer algo: que un turno está confirmado se da por hecho.
+const STATUS: Record<string, string> = { pending: 'Esperando pago', refund_pending: 'Devolver seña' };
 
 const addDay = (d: string, n: number) => {
   const x = new Date(d + 'T00:00:00Z');
@@ -36,6 +38,7 @@ export default function Calendario() {
   const [linking, setLinking] = useState<Appt | null>(null); // turno al que se le está buscando la ficha
   const [appts, setAppts] = useState<Appt[]>([]); // de hoy en adelante
   const [past, setPast] = useState<Record<string, Appt[]>>({}); // historial, por mes (YYYY-MM): se trae al abrir cada mes
+  const [visits, setVisits] = useState<Record<string, VisitDay[]>>({}); // visitas cargadas en las fichas: las de hoy y las de cada mes abierto
   const [firstDate, setFirstDate] = useState<string | null>(null); // turno más viejo
   const [blocked, setBlocked] = useState<Blocked[]>([]);
   const [off, setOff] = useState<number[]>([]); // días de la semana que no se trabaja (0 = domingo)
@@ -61,17 +64,18 @@ export default function Calendario() {
   useEffect(() => { api<{ pets: PetSummary[] }>('/api/admin/pets').then((r) => setPets(r.data?.pets ?? null)); }, []);
 
   const load = useCallback(async () => {
-    const r = await api<{ appointments: Appt[]; blocked: Blocked[]; services: string[]; offWeekdays: number[]; firstDate: string | null }>('/api/admin');
+    const r = await api<{ appointments: Appt[]; blocked: Blocked[]; services: string[]; visits: VisitDay[]; offWeekdays: number[]; firstDate: string | null }>('/api/admin');
     if (r.error !== null) return setError(r.error);
-    setAppts(r.data.appointments); setBlocked(r.data.blocked); setServices(r.data.services); setOff(r.data.offWeekdays); setFirstDate(r.data.firstDate); setReady(true); setError('');
+    setAppts(r.data.appointments); setVisits((v) => ({ ...v, hoy: r.data.visits })); setBlocked(r.data.blocked); setServices(r.data.services); setOff(r.data.offWeekdays); setFirstDate(r.data.firstDate); setReady(true); setError('');
   }, []);
   useEffect(() => { load(); }, [load]);
 
   const loadPast = useCallback(async (month: string) => {
     if (month > todayAR().slice(0, 7)) return;
-    const r = await api<{ appointments: Appt[] }>(`/api/admin?month=${month}`);
+    const r = await api<{ appointments: Appt[]; visits: VisitDay[] }>(`/api/admin?month=${month}`);
     if (r.error !== null) return setError(r.error);
     setPast((p) => ({ ...p, [month]: r.data.appointments }));
+    setVisits((v) => ({ ...v, [month]: r.data.visits }));
   }, []);
   useEffect(() => { loadPast(ym); }, [loadPast, ym]);
   // Al volver a la app (por ejemplo tocando una notificación) se refrescan los turnos.
@@ -93,6 +97,7 @@ export default function Calendario() {
     for (const a of [...Object.values(past).flat(), ...appts]) (m[a.appt_date] ??= []).push(a);
     return m;
   }, [appts, past]);
+  const visited = useMemo(() => new Set(Object.values(visits).flat().map((v) => `${v.pet_id}|${v.visit_date}`)), [visits]);
   const blockedSet = useMemo(() => new Set(blocked.map((b) => b.day)), [blocked]);
 
   const info: DayInfo = useMemo(() => ({
@@ -148,7 +153,7 @@ export default function Calendario() {
                 <div>
                   <p className="font-display text-lg font-semibold">{a.appt_time.slice(0, 5)} — {a.pet_name}</p>
                   <p className="text-sm text-ink/70">{a.owner_name}{a.phone && <> · <a className="underline" href={waLink(a.phone)}>{a.phone}</a></>}{a.service ? ` · ${a.service}` : ''}</p>
-                  <p className={`text-sm font-semibold ${a.status === 'confirmed' ? 'text-green-700' : 'text-amber-700'}`}>{STATUS[a.status] ?? a.status}</p>
+                  {STATUS[a.status] && <p className="text-sm font-semibold text-amber-700">{STATUS[a.status]}</p>}
                   {a.status === 'confirmed' && (
                     <p className="text-sm">
                       {a.paid_at ? <>Seña: <b className="text-base text-green-700">{money(a.deposit_amount)}</b></> : <b className="text-amber-700">Sin seña</b>}
@@ -157,8 +162,9 @@ export default function Calendario() {
                       )}
                     </p>
                   )}
+                  {petId && visited.has(`${petId}|${a.appt_date}`) && <p className="mt-1 w-fit rounded-full bg-green-100 px-2.5 py-0.5 text-sm font-semibold text-green-800">Visita cargada ✅</p>}
                 </div>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                 {(petId || pets) && (
                   <button type="button" onClick={() => (petId ? router.push(`/admin/fichas/${petId}`) : setLinking(a))}
                     className="rounded-lg border-2 border-transparent bg-rose-soft px-3 py-1.5 text-sm font-semibold transition hover:bg-rose/30">🐶 {petId ? 'Ver ficha' : 'Buscar ficha'}</button>

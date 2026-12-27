@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/supabase';
 import { isAdmin } from '@/lib/adminAuth';
 import { nowAR } from '@/lib/dates';
-import { isPhoto, removePhotos, setProfilePhoto, uploadPhoto } from '@/lib/petPhotos';
+import { cropOf, isPhoto, removePhotos, setProfilePhoto, uploadPhoto, visitFiles } from '@/lib/petPhotos';
 import { isRealDate, isUuid, toAmount } from '@/lib/pets';
 
 export const dynamic = 'force-dynamic';
@@ -13,7 +13,7 @@ const readFile = async (f: FormDataEntryValue | null | undefined) => (f instance
 
 /**
  * POST (formulario: date, amount, service, photo?, profile?) -> registra una visita.
- * photo: la foto completa, queda en la visita. profile: la misma ya encuadrada, pasa a ser la foto de perfil.
+ * photo: la foto completa, se ve al tocarla. profile: la misma ya encuadrada, para el historial y la foto de perfil.
  */
 export async function POST(req: Request, { params }: Ctx) {
   if (!(await isAdmin())) return bad('No autorizado', 401);
@@ -34,11 +34,12 @@ export async function POST(req: Request, { params }: Ctx) {
   let path: string | null = null;
   try {
     if (photo) path = await uploadPhoto(photo);
+    if (path && profile) await uploadPhoto(profile, cropOf(path));
     const { error } = await db().from('pet_visits').insert({ pet_id: id, visit_date: date, amount, service, photo_path: path });
     if (error) throw error;
   } catch (e) {
     console.error('[pet visits] ¿ejecutaste sql/resumen.sql?', e);
-    await removePhotos(path);
+    await removePhotos(...visitFiles(path));
     return bad('No se pudo guardar la visita. Probá de nuevo.', 500);
   }
 
@@ -65,6 +66,6 @@ export async function DELETE(req: Request, { params }: Ctx) {
   if (!isUuid(id) || !isUuid(b?.visitId)) return bad('Visita inválida.');
   const { data, error } = await db().from('pet_visits').delete().eq('id', b.visitId).eq('pet_id', id).select('photo_path').maybeSingle();
   if (error) return bad('No se pudo borrar la visita.', 500);
-  await removePhotos(data?.photo_path);
+  await removePhotos(...visitFiles(data?.photo_path));
   return NextResponse.json({ ok: true });
 }

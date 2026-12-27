@@ -3,11 +3,9 @@ import { isDate } from './dates';
 export const SIZES = ['Chico', 'Mediano', 'Grande'];
 
 export const BEHAVIORS = [
-  { value: '+++', label: 'Muy bueno' },
-  { value: '++', label: 'Bueno' },
-  { value: '+', label: 'Bastante bueno' },
-  { value: '-', label: 'Un poco difícil' },
-  { value: '--', label: 'Malo' },
+  { value: '+++', label: 'Excelente' },
+  { value: '-++', label: 'Bueno' },
+  { value: '+--', label: 'Difícil' },
   { value: '---', label: 'Muy malo' },
 ];
 
@@ -17,11 +15,28 @@ export type PetFields = {
 };
 export type Pet = PetFields & { id: string; photo_path: string | null };
 export type PetSummary = Pick<Pet, 'id' | 'name' | 'owner_name' | 'phone' | 'photo_path'>;
-export type Visit = { id: string; visit_date: string; amount: number; service: string | null };
+export type Visit = { id: string; visit_date: string; amount: number; service: string | null; photo_path: string | null };
 
 /** El nombre del archivo cambia con cada foto nueva, así que sirve para que el navegador no muestre una vieja. */
 export const photoUrl = (p: { id: string; photo_path: string | null }) =>
   p.photo_path ? `/api/admin/pets/${p.id}/photo?v=${encodeURIComponent(p.photo_path)}` : null;
+
+export const visitPhotoUrl = (petId: string, v: Visit) => (v.photo_path ? `/api/admin/pets/${petId}/visits/${v.id}/photo` : null);
+
+/** Para comparar textos sin importar tildes ni mayúsculas ("Simón" = "simon"). */
+export const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+
+/**
+ * Ficha de un turno: la vinculada o, si no tiene, la única con el mismo nombre de perrito y el mismo celular o dueño.
+ * Ante la duda (dos "Luna", o sólo coincide el nombre) devuelve null para que se elija a mano.
+ */
+export function petOf(a: { pet_id: string | null; pet_name: string; owner_name: string; phone: string }, pets: PetSummary[]) {
+  if (a.pet_id) return a.pet_id;
+  const tail = (p: string | null) => (p ?? '').replace(/\D/g, '').slice(-8);
+  const same = pets.filter((p) => norm(p.name) === norm(a.pet_name)
+    && ((tail(p.phone).length === 8 && tail(p.phone) === tail(a.phone)) || (!!p.owner_name && norm(p.owner_name) === norm(a.owner_name))));
+  return same.length === 1 ? same[0].id : null;
+}
 
 export const isUuid = (s: unknown): s is string => typeof s === 'string' && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(s);
 

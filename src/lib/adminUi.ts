@@ -13,6 +13,12 @@ export const digits = (s: string) => s.split(',')[0].replace(/\D/g, '').slice(0,
 /** "15000" -> "15.000" mientras se escribe. */
 export const thousands = (d: string) => (d ? Number(d).toLocaleString('es-AR', { useGrouping: true }) : '');
 
+export const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+/** "2026-12" -> "Diciembre 2026" */
+export const monthName = (ym: string) => `${MESES[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
+/** Mes a `n` meses de distancia: ("2026-12", 1) -> "2027-01" */
+export const shiftMonth = (ym: string, n: number) => new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1 + n, 1)).toISOString().slice(0, 7);
+
 /** Link de WhatsApp. A los celulares argentinos de 10 dígitos (11 2345 6789) les agrega el 549. */
 export function waLink(phone: string) {
   const d = phone.replace(/\D/g, '').replace(/^0(?=\d{10}$)/, '');
@@ -22,9 +28,9 @@ export function waLink(phone: string) {
 export const UNAUTHORIZED = 'admin-unauthorized';
 
 /** fetch para el panel: nunca lanza error. Si la sesión venció, avisa para que se muestre el login. */
-export async function api<T = unknown>(url: string, method = 'GET', body?: object | Blob): Promise<{ data: T; error: null } | { data: null; error: string }> {
+export async function api<T = unknown>(url: string, method = 'GET', body?: object | Blob | FormData): Promise<{ data: T; error: null } | { data: null; error: string }> {
   try {
-    const r = await fetch(url, body instanceof Blob
+    const r = await fetch(url, body instanceof FormData ? { method, body } : body instanceof Blob
       ? { method, headers: { 'Content-Type': body.type }, body }
       : { method, ...(body && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) });
     if (r.status === 401) window.dispatchEvent(new Event(UNAUTHORIZED));

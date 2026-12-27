@@ -6,18 +6,19 @@ import type { DayInfo } from './MonthCalendar';
 import TimeField from './TimeField';
 import type { PetSummary } from '@/lib/pets';
 
-type Day = { times: string[]; taken: { time: string; pet: string }[]; closed: boolean; minutes: number };
+type Slot = { time: string; end: string };
+type Day = { slots: Slot[]; taken: { time: string; pet: string }[]; closed: boolean };
 const mins = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 const field = `${input} w-full`;
 
 /** Ventana para agendar un turno a mano (los que Karen arregla por WhatsApp, teléfono o en el local). */
-export default function ManualBooking({ initialDate, services, info, onClose, onSaved }: {
-  initialDate: string; services: string[]; info: DayInfo; onClose: () => void; onSaved: (date: string) => void;
+export default function ManualBooking({ initialDate, services, info, off, onClose, onSaved }: {
+  initialDate: string; services: string[]; info: DayInfo; off: number[]; onClose: () => void; onSaved: (date: string) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [pets, setPets] = useState<PetSummary[]>([]);
   const [petName, setPetName] = useState('');
-  const [picked, setPicked] = useState(false); // ya se eligió una ficha: no seguir sugiriendo
+  const [petId, setPetId] = useState<string | null>(null); // ficha elegida: el turno queda vinculado y no se sugieren más
   const [ownerName, setOwnerName] = useState('');
   const [phone, setPhone] = useState('');
   const [service, setService] = useState(services[0] ?? '');
@@ -43,11 +44,14 @@ export default function ManualBooking({ initialDate, services, info, onClose, on
   }, [date]);
 
   const q = petName.trim().toLowerCase();
-  const matches = q && !picked ? pets.filter((p) => p.name.toLowerCase().includes(q)).slice(0, 4) : [];
-  const overlap = (t: string) => day?.taken.find((x) => Math.abs(mins(x.time) - mins(t)) < day.minutes);
-  const clash = custom && time ? overlap(time) : undefined;
-  const noGrid = !!day && (day.closed || day.times.length === 0);
+  const matches = q && !petId ? pets.filter((p) => p.name.toLowerCase().includes(q)).slice(0, 4) : [];
+  const inSlot = (t: string, s?: Slot) => !!s && t >= s.time && t < s.end;
+  const takenIn = (s: Slot) => day?.taken.find((x) => inSlot(x.time, s));
+  const noGrid = !!day && (day.closed || day.slots.length === 0);
   const showCustom = custom || noGrid;
+  // Con hora a mano se avisa si cae en el mismo turno que otro perrito, o a menos de media hora.
+  const clash = showCustom && time
+    ? day?.taken.find((x) => inSlot(x.time, day.slots.find((s) => inSlot(time, s))) || Math.abs(mins(x.time) - mins(time)) < 30) : undefined;
 
   async function save(e: React.FormEvent) {
     e.preventDefault(); setError('');
@@ -55,7 +59,7 @@ export default function ManualBooking({ initialDate, services, info, onClose, on
     if (deposit === null) return setError('Indicá si abonó la seña: SI o NO.');
     if (deposit && !Number(depositAmount)) return setError('Completá cuánto dejó de seña.');
     setBusy(true);
-    const r = await api('/api/admin/appointments', 'POST', { petName, ownerName, phone, service, date, time, deposit: deposit ? Number(depositAmount) : null });
+    const r = await api('/api/admin/appointments', 'POST', { petId, petName, ownerName, phone, service, date, time, deposit: deposit ? Number(depositAmount) : null });
     setBusy(false);
     if (r.error) return setError(r.error);
     onSaved(date);
@@ -72,12 +76,12 @@ export default function ManualBooking({ initialDate, services, info, onClose, on
 
         <div>
           <label className={label} htmlFor="mb-pet">Nombre del perrito</label>
-          <input id="mb-pet" required maxLength={60} autoComplete="off" value={petName} onChange={(e) => { setPetName(e.target.value); setPicked(false); }} className={field} />
+          <input id="mb-pet" required maxLength={60} autoComplete="off" value={petName} onChange={(e) => { setPetName(e.target.value); setPetId(null); }} className={field} />
           {matches.length > 0 && (
             <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
               <span className="text-ink/60">Usar ficha:</span>
               {matches.map((p) => (
-                <button key={p.id} type="button" onClick={() => { setPetName(p.name); setOwnerName(p.owner_name ?? ''); setPhone(p.phone ?? ''); setPicked(true); }}
+                <button key={p.id} type="button" onClick={() => { setPetName(p.name); setOwnerName(p.owner_name ?? ''); setPhone(p.phone ?? ''); setPetId(p.id); }}
                   className="rounded-full bg-rose-soft px-3 py-1.5 font-semibold">{p.name}{p.owner_name ? ` · ${p.owner_name}` : ''}</button>
               ))}
             </div>
@@ -101,7 +105,7 @@ export default function ManualBooking({ initialDate, services, info, onClose, on
             </div>
           )}
           <div className="sm:col-span-2">
-            <DateField label="Fecha" value={date} min={todayAR()} info={info} onChange={(d) => { setError(''); setDate(d); }} />
+            <DateField label="Fecha" value={date} min={todayAR()} info={info} off={off} onChange={(d) => { setError(''); setDate(d); }} />
           </div>
         </div>
 
@@ -111,8 +115,8 @@ export default function ManualBooking({ initialDate, services, info, onClose, on
           {noGrid && <p className="mb-2 text-sm text-ink/70">El {fmt(date)} {day.closed ? 'está marcado como cerrado' : 'no hay horario de atención'}. Si igual lo querés agendar, elegí la hora.</p>}
           {day && !showCustom && (
             <div className="grid grid-cols-4 gap-2">
-              {day.times.map((t) => {
-                const who = overlap(t);
+              {day.slots.map((s) => {
+                const t = s.time, who = takenIn(s);
                 return (
                   <button key={t} type="button" disabled={!!who} aria-pressed={time === t} title={who && `Ocupado: ${who.pet}`} onClick={() => setTime(t)}
                     className={`rounded-xl border-2 py-2.5 font-semibold transition ${time === t ? 'border-rose bg-rose text-white' : who ? 'border-transparent bg-ink/5 text-ink/40 line-through' : 'border-rose/30 hover:border-rose'}`}>{t}</button>

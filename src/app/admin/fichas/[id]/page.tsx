@@ -3,11 +3,12 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import Behavior from '@/components/admin/Behavior';
-import DateField from '@/components/admin/DateField';
 import PetForm from '@/components/admin/PetForm';
+import PhotoViewer from '@/components/admin/PhotoViewer';
+import VisitForm from '@/components/admin/VisitForm';
 import { useConfirm } from '@/components/admin/useConfirm';
-import { api, btnGhost, btnPrimary, digits, fmt, input, label, money, thousands, todayAR, waLink } from '@/lib/adminUi';
-import { photoUrl, type Pet, type Visit } from '@/lib/pets';
+import { api, btnGhost, fmt, money, waLink } from '@/lib/adminUi';
+import { photoUrl, visitPhotoUrl, type Pet, type Visit } from '@/lib/pets';
 
 export default function Ficha() {
   const { id } = useParams<{ id: string }>();
@@ -17,9 +18,7 @@ export default function Ficha() {
   const [error, setError] = useState('');
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [date, setDate] = useState(todayAR);
-  const [amount, setAmount] = useState('');
-  const [service, setService] = useState('');
+  const [viewing, setViewing] = useState<Visit | null>(null); // visita con la foto abierta en grande
   const [ask, confirmDialog] = useConfirm();
 
   const load = useCallback(async () => {
@@ -51,12 +50,8 @@ export default function Ficha() {
     return true;
   }
   async function remove() {
-    if (!(await ask({ title: `¿Borrar la ficha de ${pet.name}?`, text: 'Se borran también su foto y sus visitas. No se puede deshacer.', yes: 'Sí, borrar' }))) return;
+    if (!(await ask({ title: `¿Borrar la ficha de ${pet.name}?`, text: 'Se borran también sus visitas y todas sus fotos. No se puede deshacer.', yes: 'Sí, borrar' }))) return;
     if (await change(url, 'DELETE')) router.replace('/admin/fichas');
-  }
-  async function addVisit(e: React.FormEvent) {
-    e.preventDefault();
-    if (await change(`${url}/visits`, 'POST', { date, amount: Number(amount), service })) { setAmount(''); setService(''); setDate(todayAR()); load(); }
   }
   async function removeVisit(v: Visit) {
     if (!(await ask({ title: '¿Borrar esta visita?', text: `Es la del ${fmt(v.visit_date)}, por ${money(v.amount)}. No se puede deshacer.`, yes: 'Sí, borrar' }))) return;
@@ -100,18 +95,7 @@ export default function Ficha() {
 
       <section className="space-y-4 rounded-3xl bg-white p-5 shadow-sm sm:p-6">
         <h2 className="font-display text-2xl font-semibold">Visitas a la pelu</h2>
-        <form onSubmit={addVisit} className="flex flex-wrap items-end gap-3">
-          <DateField label="Fecha" max={todayAR()} value={date} onChange={setDate} />
-          <div>
-            <label className={label} htmlFor="v-amount">Valor cobrado ($)</label>
-            <input id="v-amount" required inputMode="numeric" autoComplete="off" value={thousands(amount)} onChange={(e) => setAmount(digits(e.target.value))} className={`${input} w-36`} />
-          </div>
-          <div className="w-full">
-            <label className={label} htmlFor="v-service">Servicio realizado <span className="font-normal text-ink/60">(opcional)</span></label>
-            <textarea id="v-service" rows={3} maxLength={1000} placeholder="Qué se le hizo, qué herramientas usaste…" value={service} onChange={(e) => setService(e.target.value)} className={`${input} block w-full`} />
-          </div>
-          <button disabled={busy} className={btnPrimary}>Agregar visita</button>
-        </form>
+        <VisitForm url={`${url}/visits`} onSaved={(warning) => { setError(warning); load(); }} />
         <h3 className="pt-2 font-display text-xl font-semibold">Historial de visitas</h3>
         {visits.length === 0 ? <p className="text-ink/70">Todavía no hay visitas registradas.</p> : (
           <ul className="space-y-3">
@@ -125,11 +109,18 @@ export default function Ficha() {
                 <button type="button" disabled={busy} onClick={() => removeVisit(v)} aria-label={`Borrar visita del ${fmt(v.visit_date)}`} className="h-10 w-10 rounded-xl text-ink/60 hover:bg-white hover:text-red-700">✕</button>
                 </div>
                 {v.service && <p className="mt-1 whitespace-pre-line break-words border-t border-rose/20 pb-1 pr-2 pt-2 text-sm"><span className="text-ink/70">Servicio realizado:</span> {v.service}</p>}
+                {v.photo_path && (
+                  <button type="button" onClick={() => setViewing(v)} aria-label={`Ver foto de la visita del ${fmt(v.visit_date)}`} className="mb-2 mt-2 block h-28 w-28 overflow-hidden rounded-xl bg-rose-soft">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={visitPhotoUrl(pet.id, v)!} alt="" loading="lazy" className="h-full w-full object-cover" />
+                  </button>
+                )}
               </li>
             ))}
           </ul>
         )}
       </section>
+      {viewing && <PhotoViewer src={visitPhotoUrl(pet.id, viewing)!} title={`${pet.name} · ${fmt(viewing.visit_date)}`} onClose={() => setViewing(null)} />}
       {confirmDialog}
     </div>
   );

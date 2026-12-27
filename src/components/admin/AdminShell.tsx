@@ -9,6 +9,7 @@ import { api, btnPrimary, UNAUTHORIZED } from '@/lib/adminUi';
 const SECTIONS = [
   { href: '/admin', icon: '📅', label: 'Calendario' },
   { href: '/admin/fichas', icon: '🐶', label: 'Fichas' },
+  { href: '/admin/resumen', icon: '💰', label: 'Resumen' },
 ];
 
 const toLogin = () => window.location.replace('/admin/login');

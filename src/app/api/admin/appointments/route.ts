@@ -3,7 +3,7 @@ import { db } from '@/lib/supabase';
 import { isAdmin } from '@/lib/adminAuth';
 import { expireStale, loadConfig } from '@/lib/availability';
 import { isTime, nowAR } from '@/lib/dates';
-import { isRealDate, toAmount } from '@/lib/pets';
+import { isRealDate, isUuid, toAmount } from '@/lib/pets';
 
 export const dynamic = 'force-dynamic';
 const bad = (error: string, status = 400) => NextResponse.json({ error }, { status });
@@ -28,7 +28,7 @@ export async function POST(req: Request) {
     await expireStale();
     const config = await loadConfig();
     const { error } = await db().from('appointments').insert({
-      pet_name: petName, owner_name: ownerName, phone, service: service || null,
+      pet_id: isUuid(b.petId) ? b.petId : null, pet_name: petName, owner_name: ownerName, phone, service: service || null,
       appt_date: date, appt_time: time, deposit_amount: deposit ?? config.deposit_amount,
       status: 'confirmed', paid_at: deposit ? new Date().toISOString() : null,
     });

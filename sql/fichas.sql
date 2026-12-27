@@ -11,7 +11,7 @@ create table if not exists public.pets (
   address      text,
   transfer_fee numeric(10,2) check (transfer_fee >= 0),              -- valor del traslado en ARS
   size         text,                                                 -- opciones en src/lib/pets.ts
-  behavior     text check (behavior in ('+++','++','+','-','--','---')),
+  behavior     text check (behavior in ('+++','-++','+--','---')),
   photo_path   text,                                                 -- archivo dentro del bucket "pet-photos"
   created_at   timestamptz not null default now()
 );

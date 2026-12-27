@@ -11,7 +11,6 @@ export function nowAR() {
 }
 
 export const toMin = (t: string) => { const [h, m] = t.split(':'); return parseInt(h) * 60 + parseInt(m); };
-export const fromMin = (n: number) => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
 export const weekdayOf = (date: string) => new Date(date + 'T00:00:00Z').getUTCDay();
 export const isDate = (s: unknown): s is string => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
 export const isTime = (s: unknown): s is string => typeof s === 'string' && /^\d{2}:\d{2}$/.test(s);

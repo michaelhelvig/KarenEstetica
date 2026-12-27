@@ -8,7 +8,7 @@
 -- Configuración general (una sola fila, id = 1)
 create table if not exists public.settings (
   id                 int primary key default 1 check (id = 1),
-  slot_minutes       int not null default 60   check (slot_minutes between 15 and 480), -- duración de cada turno
+  slot_minutes       int not null default 60   check (slot_minutes between 15 and 480), -- sin uso: la duración sale de schedule
   deposit_amount     numeric(10,2) not null default 5000 check (deposit_amount > 0),    -- seña en ARS
   max_days_ahead     int not null default 45   check (max_days_ahead between 1 and 365), -- hasta cuántos días adelante se reserva
   min_notice_minutes int not null default 120  check (min_notice_minutes >= 0)          -- anticipación mínima para turnos del mismo día
@@ -23,8 +23,8 @@ create table if not exists public.services (
   sort_order int not null default 0
 );
 
--- Horario de atención. Un día puede tener varios rangos (ej: mañana y tarde).
--- weekday: 0 = domingo ... 6 = sábado. Un día sin filas = cerrado.
+-- Horario de atención. Cada fila es un turno, con su inicio y su fin.
+-- weekday: 0 = domingo ... 6 = sábado. Un día sin filas = no se trabaja.
 create table if not exists public.schedule (
   id         uuid primary key default gen_random_uuid(),
   weekday    smallint not null check (weekday between 0 and 6),
@@ -73,14 +73,10 @@ select * from (values
 where not exists (select 1 from public.services);
 
 insert into public.schedule (weekday, start_time, end_time)
-select * from (values
-  (1::smallint,'09:00'::time,'13:00'::time), (1,'15:00','19:00'),
-  (2,'09:00','13:00'), (2,'15:00','19:00'),
-  (3,'09:00','13:00'), (3,'15:00','19:00'),
-  (4,'09:00','13:00'), (4,'15:00','19:00'),
-  (5,'09:00','13:00'), (5,'15:00','19:00'),
-  (6,'09:00','13:00')
-) v(weekday, start_time, end_time)
+select d, h.ini, h.fin
+from generate_series(2, 6) d,
+     (values ('09:00'::time,'09:30'::time), ('09:30','10:00'), ('10:00','11:00'), ('11:00','12:00'), ('12:00','13:00'),
+             ('13:00','14:00'), ('14:00','15:00'), ('15:00','16:00'), ('16:00','17:00')) h(ini, fin)
 where not exists (select 1 from public.schedule);
 
 -- ---------- Row Level Security ----------

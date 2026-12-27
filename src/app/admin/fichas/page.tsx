@@ -2,9 +2,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { api, btnPrimary, input } from '@/lib/adminUi';
-import { photoUrl, type PetSummary } from '@/lib/pets';
-
-const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); // "Simón" = "simon"
+import { norm, photoUrl, type PetSummary } from '@/lib/pets';
 
 export default function Fichas() {
   const [pets, setPets] = useState<PetSummary[] | null>(null);

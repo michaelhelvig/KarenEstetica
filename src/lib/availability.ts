@@ -1,8 +1,7 @@
 import { db } from './supabase';
-import { addDays, fromMin, nowAR, toMin, weekdayOf } from './dates';
+import { addDays, nowAR, toMin, weekdayOf } from './dates';
 
 export type Config = {
-  slot_minutes: number;
   deposit_amount: number;
   max_days_ahead: number;
   min_notice_minutes: number;
@@ -21,12 +20,15 @@ export async function expireStale() {
     .eq('status', 'pending').lt('expires_at', new Date().toISOString());
 }
 
-/** Horarios en que se divide un día según sus rangos de atención. */
-export function dayGrid(ranges: { start_time: string; end_time: string }[], slotMinutes: number) {
-  const times: string[] = [];
-  for (const r of ranges)
-    for (let t = toMin(r.start_time); t + slotMinutes <= toMin(r.end_time); t += slotMinutes) times.push(fromMin(t));
-  return times.sort();
+/** Turnos de un día, en orden. Cada fila de "schedule" es un turno (inicio y fin). */
+export const dayGrid = (rows: { start_time: string; end_time: string }[]) =>
+  rows.map((r) => ({ time: r.start_time.slice(0, 5), end: r.end_time.slice(0, 5) })).sort((a, b) => a.time.localeCompare(b.time));
+
+/** Días de la semana en que no se trabaja (0 = domingo ... 6 = sábado): los que no tienen turnos en "schedule". */
+export async function offWeekdays() {
+  const { data } = await db().from('schedule').select('weekday');
+  const open = new Set((data ?? []).map((r) => r.weekday as number));
+  return open.size ? [0, 1, 2, 3, 4, 5, 6].filter((d) => !open.has(d)) : [];
 }
 
 /**
@@ -50,18 +52,16 @@ export async function getSlots(from: string, to: string, config: Config) {
   if (sched.error || blocked.error || taken.error) throw new Error('Error leyendo disponibilidad');
 
   const blockedSet = new Set((blocked.data ?? []).map((b) => b.day as string));
-  const takenBy: Record<string, number[]> = {};
-  for (const t of taken.data ?? []) (takenBy[t.appt_date] ??= []).push(toMin(t.appt_time));
+  const takenBy: Record<string, string[]> = {};
+  for (const t of taken.data ?? []) (takenBy[t.appt_date] ??= []).push(String(t.appt_time).slice(0, 5));
 
   for (let d = start; d <= end; d = addDays(d, 1)) {
     const slots: Slot[] = [];
     if (!blockedSet.has(d)) {
       const ranges = (sched.data ?? []).filter((r) => r.weekday === weekdayOf(d));
-      for (const time of dayGrid(ranges, config.slot_minutes)) {
-        const t = toMin(time);
-        const tooSoon = d === now.date && t < now.minutes + config.min_notice_minutes;
-        // Se compara por superposición: un turno agendado a mano a las 10:30 también ocupa el de las 10:00 y el de las 11:00.
-        const busy = (takenBy[d] ?? []).some((x) => Math.abs(x - t) < config.slot_minutes);
+      for (const { time, end } of dayGrid(ranges)) {
+        const tooSoon = d === now.date && toMin(time) < now.minutes + config.min_notice_minutes;
+        const busy = (takenBy[d] ?? []).some((x) => x >= time && x < end); // un turno a mano a las 10:30 ocupa el de las 10:00
         slots.push({ time, free: !tooSoon && !busy });
       }
     }

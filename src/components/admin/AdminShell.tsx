@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import Icon, { type IconName } from '@/components/Icon';
 import InstallButton from '@/components/InstallButton';
+import PushToggle from '@/components/PushToggle';
 import { SubscriptionBlocked, SubscriptionNotice, useSubscription } from '@/components/admin/Subscription';
 import { api, btnPrimary, PETS_URL, preload, summaryUrl, todayAR, UNAUTHORIZED } from '@/lib/adminUi';
 
@@ -69,6 +70,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
           ))}
         </nav>
         <div className="mt-auto space-y-4">
+          <PushToggle />
           <InstallButton label="Instalar app de turnos" className={btnPrimary} />
           <button type="button" onClick={logout} className="px-1 py-2 text-sm underline">Salir</button>
         </div>

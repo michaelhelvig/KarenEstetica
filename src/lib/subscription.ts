@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto';
 import { db } from './supabase';
-import { addDays, nowAR } from './dates';
+import { money } from './adminUi';
+import { addDays, formatDateAR, nowAR } from './dates';
 import { cancelLink, createLink, galioReady, getLink, getPayment } from './galiopay';
 
 /** Con cuántos días de anticipación se avisa. */
@@ -37,6 +38,16 @@ async function load(): Promise<Subscription> {
   if (config.error || paid.error) throw config.error ?? paid.error;
   if (!config.data?.active) return { status: 'ok' };
   return statusOn(nowAR().date, config.data, new Set(paid.data!.map((p) => p.period)));
+}
+
+/** Qué recordar ese día: cuando empieza el aviso, el día que vence y el último antes del bloqueo. */
+export function reminderOn(today: string, s: Subscription) {
+  if (s.status === 'ok') return null;
+  const body = `Son ${money(s.amount + s.fee)}. Tocá para pagar.`;
+  if (today === s.due) return { title: 'Hoy vence el abono del sistema', body };
+  if (today === s.lastDay) return { title: 'Último día para pagar el abono', body: `Desde mañana el sistema queda bloqueado. ${body}` };
+  if (today === addDays(s.due, -NOTICE_DAYS)) return { title: `El abono del sistema vence el ${formatDateAR(s.due).slice(0, 5)}`, body };
+  return null;
 }
 
 let freeUntil = 0; // evita consultar la base en cada pedido; un bloqueo nunca se recuerda, para que pagar habilite al instante

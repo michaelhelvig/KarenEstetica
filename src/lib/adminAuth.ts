@@ -42,6 +42,13 @@ export async function hasAccess(client: ReturnType<typeof authClient>) {
   return isAllowedEmail(data?.claims?.email);
 }
 
+/** Email de quien tiene la sesión, o null. */
+export async function sessionEmail() {
+  const { data } = await (await serverAuthClient()).auth.getClaims();
+  const email = data?.claims?.email;
+  return isAllowedEmail(email) ? String(email).toLowerCase() : null;
+}
+
 /** ¿Hay sesión válida? Las rutas de /api/admin usan denied() (lib/guard.ts), que comprueba esto y el abono. */
 export async function isAdmin() {
   try {

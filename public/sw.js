@@ -13,16 +13,17 @@ self.addEventListener('fetch', (event) => {
   );
 });
 
-// ---- Notificaciones push (nuevo turno) ----
+// ---- Notificaciones push ----
 self.addEventListener('push', (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch (e) { data = {}; }
   event.waitUntil(
-    self.registration.showNotification(data.title || 'Nuevo turno', {
-      body: data.body || 'Abrí la app para verlo.',
+    self.registration.showNotification(data.title || 'Karen Turnos', {
+      body: data.body || 'Abrí la app para ver más.',
       icon: '/icons/icon-192.png',
       badge: '/icons/icon-192.png',
       data: { url: data.url || '/admin' },
+      tag: data.tag || undefined,
     }),
   );
 });

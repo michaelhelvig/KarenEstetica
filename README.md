@@ -5,7 +5,7 @@ Next.js 16 (App Router) + Tailwind + Supabase (base, fotos y login). Deploy en V
 Es un sistema privado: lo único público es `/pago`, adonde vuelve Galiopay, y no muestra datos. `/` lleva a `/admin` y, sin sesión, a `/admin/login`.
 
 ## Puesta en marcha
-1. **Base**: en Supabase > SQL Editor ejecutar en orden `sql/schema.sql`, `sql/fichas.sql`, `sql/resumen.sql`, `sql/turnos_fichas.sql` y `sql/abono.sql`.
+1. **Base**: en Supabase > SQL Editor ejecutar en orden `sql/schema.sql`, `sql/fichas.sql`, `sql/resumen.sql`, `sql/turnos_fichas.sql`, `sql/abono.sql` y `sql/notificaciones.sql`.
 2. **Variables**: `cp .env.example .env.local` y completarlas. En Vercel, las mismas en Settings > Environment Variables.
 3. `npm install` y `npm run dev` → http://localhost:3000
 4. **Cuenta**: con el email ya puesto en `ADMIN_EMAILS`, entrar y tocar *Crear cuenta*.
@@ -37,6 +37,14 @@ Avisa desde 5 días antes, y pasados los días de gracia bloquea el panel hasta 
   ```
 - Galiopay avisa en `/api/galiopay`. Si el aviso no llega, el pago se detecta al abrir el panel.
 - Si la base falla al consultar el abono, no se bloquea.
+
+## Notificaciones
+Se activan en cada dispositivo desde el menú. En iPhone, sólo con la app instalada en la pantalla de inicio.
+- **Dispositivo nuevo**: al ingresar desde uno que no está en `known_devices`, les llega a los dispositivos de **esa cuenta** que tengan
+  notificaciones. Se reconoce por una cookie: borrar los datos del navegador, o entrar con otro, cuenta como nuevo (en el iPhone, Safari y la app van aparte).
+- **Abono**: 5 días antes, el día que vence y el último antes del bloqueo, a **todas** las cuentas. Lo revisa `/api/cron/abono`, que Vercel
+  llama una vez por día (`vercel.json`). Vercel no reintenta si falla: el aviso seguro es el cartel del panel.
+- **Variables**: `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` y `CRON_SECRET` (16 letras y números o más).
 
 ## Fotos y velocidad
 - Las fotos se comprimen en el navegador (`src/lib/image.ts`): hasta 170 KB la completa y 60 KB la encuadrada.

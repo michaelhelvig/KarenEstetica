@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { isAllowedEmail, serverAuthClient } from '@/lib/adminAuth';
+import { noticeLogin } from '@/lib/devices';
 
 export const dynamic = 'force-dynamic';
 const bad = (error: string, status: number) => NextResponse.json({ error }, { status });
@@ -20,6 +21,7 @@ export async function POST(req: Request) {
       await auth.signOut({ scope: 'local' });
       return bad('Esta cuenta no tiene acceso al panel.', 403);
     }
+    await noticeLogin(data.user.email!.toLowerCase(), req.headers.get('user-agent') ?? '');
     return NextResponse.json({ ok: true });
   } catch (e) {
     console.error('[login]', e);

@@ -23,6 +23,10 @@ const STATUS: Partial<Record<State, [string, string]>> = {
   denied: ['Bloqueadas', 'bg-red-100 text-red-800'],
 };
 
+/** Registra este dispositivo en la base. */
+const save = (sub: PushSubscription) =>
+  fetch('/api/admin/push', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscription: sub.toJSON() }) });
+
 const btn = 'rounded-xl px-4 py-2 text-sm font-semibold transition disabled:opacity-50';
 
 export default function PushToggle() {
@@ -53,7 +57,9 @@ export default function PushToggle() {
       try {
         const reg = await navigator.serviceWorker.getRegistration('/admin');
         const sub = await reg?.pushManager.getSubscription();
-        setState(sub && Notification.permission === 'granted' ? 'on' : 'off');
+        if (!sub || Notification.permission !== 'granted') return setState('off');
+        // Se vuelve a registrar siempre: el permiso queda en el dispositivo aunque la base ya no lo tenga, o puede haber cambiado de cuenta.
+        setState((await save(sub)).ok ? 'on' : 'off');
       } catch { setState('off'); }
     })();
   }, []);
@@ -66,8 +72,7 @@ export default function PushToggle() {
       const reg = await getRegistration();
       if (!reg) return setMsg('Las notificaciones sólo funcionan en la versión publicada (npm run build + npm start, o Vercel).');
       const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyToBytes(KEY) }));
-      const r = await fetch('/api/admin/push', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscription: sub.toJSON() }) });
-      if (!r.ok) throw new Error();
+      if (!(await save(sub)).ok) throw new Error();
       setState('on');
       setMsg('¡Listo! Tocá "Enviar prueba" para ver cómo llega.');
     } catch {
@@ -119,7 +124,7 @@ export default function PushToggle() {
       {state === 'denied' && <p className={note}>Las notificaciones están bloqueadas. Activalas desde los ajustes del navegador o del sistema para este sitio y volvé a intentar.</p>}
       {state === 'off' && (
         <div className="space-y-2">
-          <p className={note}>Recibí un aviso en este dispositivo cada vez que entre un turno nuevo.</p>
+          <p className={note}>Recibí un aviso en este dispositivo si entran a tu cuenta desde otro nuevo, y cuando haya que pagar el abono.</p>
           <button onClick={enable} disabled={busy} className={`${btn} inline-flex items-center gap-2 bg-rose text-white hover:bg-rose-dark`}><Icon name="bell" />Activar notificaciones</button>
         </div>
       )}

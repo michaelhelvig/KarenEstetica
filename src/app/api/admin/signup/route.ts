@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/supabase';
 import { isAllowedEmail, serverAuthClient } from '@/lib/adminAuth';
+import { noticeLogin } from '@/lib/devices';
 
 export const dynamic = 'force-dynamic';
 const bad = (error: string, status: number) => NextResponse.json({ error }, { status });
@@ -23,6 +24,7 @@ export async function POST(req: Request) {
     if (error) throw error;
     const signIn = await (await serverAuthClient()).auth.signInWithPassword({ email, password });
     if (signIn.error) throw signIn.error;
+    await noticeLogin(email, req.headers.get('user-agent') ?? '');
     return NextResponse.json({ ok: true });
   } catch (e) {
     console.error('[signup]', e);

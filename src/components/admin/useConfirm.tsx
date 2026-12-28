@@ -1,8 +1,10 @@
 'use client';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import Icon from '@/components/Icon';
 import { btnGhost } from '@/lib/adminUi';
 
-type Question = { title: string; text?: string; yes: string };
+/** `warning`: lo muestra como advertencia, con ícono y el texto en rojo. */
+type Question = { title: string; text?: ReactNode; yes: string; no?: string; warning?: boolean };
 
 /**
  * Cartel de confirmación del panel, en reemplazo del confirm() del navegador.
@@ -39,11 +41,12 @@ function ConfirmDialog({ q, onAnswer }: { q: Question; onAnswer: (ok: boolean) =
       className="!m-auto w-[calc(100%-2.5rem)] max-w-sm rounded-3xl bg-white p-0 text-ink shadow-2xl backdrop:bg-ink/40">
       <div className="space-y-5 p-6 text-center">
         <div className="space-y-2">
+          {q.warning && <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-red-100 text-red-600"><Icon name="alert" className="h-7 w-7" /></span>}
           <h2 id="confirm-title" className="break-words font-display text-2xl font-semibold leading-tight">{q.title}</h2>
-          {q.text && <p id="confirm-text" className="text-ink/70">{q.text}</p>}
+          {q.text && <p id="confirm-text" className={q.warning ? 'rounded-xl bg-red-50 px-4 py-3 text-red-800' : 'text-ink/70'}>{q.text}</p>}
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <button ref={no} type="button" onClick={() => dialog.current?.close()} className={`${btnGhost} min-h-12`}>No</button>
+          <button ref={no} type="button" onClick={() => dialog.current?.close()} className={`${btnGhost} min-h-12`}>{q.no ?? 'No'}</button>
           <button type="button" onClick={() => { accepted.current = true; dialog.current?.close(); }}
             className="min-h-12 rounded-xl bg-red-600 px-4 py-2 font-semibold text-white transition hover:bg-red-700">{q.yes}</button>
         </div>

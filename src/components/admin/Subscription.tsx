@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import ReadOnlyAgenda from '@/components/admin/ReadOnlyAgenda';
+import { useConfirm } from '@/components/admin/useConfirm';
 import { api, btnGhost, btnPrimary, fmt, money, monthName, PAYMENT_REQUIRED } from '@/lib/adminUi';
 import type { Subscription } from '@/lib/subscription';
 
@@ -26,10 +27,13 @@ export function useSubscription(enabled: boolean) {
   return { sub, refresh };
 }
 
-function usePay(refresh: () => Promise<Subscription | null>) {
+function usePay(sub: Due, refresh: () => Promise<Subscription | null>) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [ask, reminder] = useConfirm();
   async function pay() {
+    const text = <>Transferí el importe exacto: <b className="whitespace-nowrap">{money(sub.amount + sub.fee)}</b>. Si es otro monto, el pago no se acredita.</>;
+    if (!(await ask({ title: 'Recordatorio', text, yes: 'Ir a pagar', no: 'Volver', warning: true }))) return;
     setBusy(true); setError('');
     const { data, error } = await api<{ url: string | null }>(URL, 'POST');
     if (data?.url) window.location.assign(data.url);
@@ -37,21 +41,20 @@ function usePay(refresh: () => Promise<Subscription | null>) {
     else await refresh(); // ya estaba pago
     setBusy(false);
   }
-  return { busy, error, pay };
+  return { busy, error, pay, reminder };
 }
 
 const Detail = ({ sub }: { sub: Due }) => (
   <>
     <span className="block text-xl font-bold">{money(sub.amount + sub.fee)}</span>
     {sub.fee > 0 && <span className="block text-sm text-ink/70">{money(sub.amount)} + {money(sub.fee)} de comisiones</span>}
-    <span className="mt-1 block text-sm">Transferí el importe exacto: <b>{money(sub.amount + sub.fee)}</b>. Si es otro monto, el pago no se acredita.</span>
   </>
 );
 const ErrorText = ({ text }: { text: string }) => (text ? <p role="alert" className="rounded-lg bg-red-100 px-3 py-2 text-sm text-red-800">{text}</p> : null);
 
 /** Aviso arriba de todas las secciones, desde 5 días antes del vencimiento. */
 export function SubscriptionNotice({ sub, refresh }: { sub: Due; refresh: () => Promise<Subscription | null> }) {
-  const { busy, error, pay } = usePay(refresh);
+  const { busy, error, pay, reminder } = usePay(sub, refresh);
   const late = sub.status === 'grace';
   return (
     <section aria-label="Abono del sistema" className={`mb-5 space-y-3 rounded-2xl border-2 p-4 ${late ? 'border-red-300 bg-red-50' : 'border-sun bg-sun/20'}`}>
@@ -64,13 +67,14 @@ export function SubscriptionNotice({ sub, refresh }: { sub: Due; refresh: () => 
         <button type="button" disabled={busy} onClick={pay} className={btnPrimary}>{busy ? 'Abriendo…' : 'Pagar'}</button>
       </div>
       <ErrorText text={error} />
+      {reminder}
     </section>
   );
 }
 
 /** Reemplaza al panel cuando el abono está vencido: pagar y consultar los próximos turnos, nada más. */
 export function SubscriptionBlocked({ sub, refresh, onLogout }: { sub: Due; refresh: () => Promise<Subscription | null>; onLogout: () => void }) {
-  const { busy, error, pay } = usePay(refresh);
+  const { busy, error, pay, reminder } = usePay(sub, refresh);
   const [checking, setChecking] = useState(false);
   const [note, setNote] = useState('');
   async function check() {
@@ -93,6 +97,7 @@ export function SubscriptionBlocked({ sub, refresh, onLogout }: { sub: Due; refr
         <button type="button" onClick={onLogout} className="block py-1 text-sm underline">Salir</button>
       </div>
       <ReadOnlyAgenda />
+      {reminder}
     </main>
   );
 }

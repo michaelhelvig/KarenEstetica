@@ -9,7 +9,7 @@ import { api, btnPrimary, PETS_URL, preload, summaryUrl, todayAR, UNAUTHORIZED }
 // Para sumar una sección nueva al panel: agregarla acá y crear su carpeta en src/app/admin.
 const SECTIONS: { href: string; icon: IconName; label: string }[] = [
   { href: '/admin', icon: 'calendar', label: 'Calendario' },
-  { href: '/admin/fichas', icon: 'paw', label: 'Fichas' },
+  { href: '/admin/fichas', icon: 'dog', label: 'Fichas' },
   { href: '/admin/resumen', icon: 'wallet', label: 'Resumen' },
 ];
 

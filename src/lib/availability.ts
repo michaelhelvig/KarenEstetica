@@ -20,15 +20,18 @@ export async function expireStale() {
     .eq('status', 'pending').lt('expires_at', new Date().toISOString());
 }
 
+/** Lo que el panel necesita de cada turno. */
+export const APPT_FIELDS = 'id,pet_name,owner_name,phone,service,appt_date,appt_time,status,deposit_amount,paid_at,mp_payment_id,pet_id';
+
 /** Turnos de un día, en orden. Cada fila de "schedule" es un turno (inicio y fin). */
 export const dayGrid = (rows: { start_time: string; end_time: string }[]) =>
   rows.map((r) => ({ time: r.start_time.slice(0, 5), end: r.end_time.slice(0, 5) })).sort((a, b) => a.time.localeCompare(b.time));
 
-/** Días de la semana en que no se trabaja (0 = domingo ... 6 = sábado): los que no tienen turnos en "schedule". */
-export async function offWeekdays() {
-  const { data } = await db().from('schedule').select('weekday');
-  const open = new Set((data ?? []).map((r) => r.weekday as number));
-  return open.size ? [0, 1, 2, 3, 4, 5, 6].filter((d) => !open.has(d)) : [];
+/** Turnos de cada día de la semana y los días en que no se trabaja (0 = domingo ... 6 = sábado): los que no tienen turnos. */
+export async function weekSchedule() {
+  const { data } = await db().from('schedule').select('weekday,start_time,end_time');
+  const schedule = [0, 1, 2, 3, 4, 5, 6].map((d) => dayGrid((data ?? []).filter((r) => r.weekday === d)));
+  return { schedule, offWeekdays: data?.length ? schedule.flatMap((s, d) => (s.length ? [] : [d])) : [] };
 }
 
 /**

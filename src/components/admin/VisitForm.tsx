@@ -1,13 +1,17 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { api, btnGhost, btnPrimary, digits, input, label, thousands, todayAR } from '@/lib/adminUi';
-import Cropper, { shrink } from './Cropper';
+import { compressFull } from '@/lib/image';
+import type { Visit } from '@/lib/pets';
+import Cropper from './Cropper';
 import DateField from './DateField';
 
 type Photo = { full: Blob; profile: Blob; preview: string }; // full: completa, para la visita | profile: encuadrada, para el perfil
 
+export type SavedVisit = { visit: Visit; photo_path: string | null; profileFailed?: boolean }; // photo_path: foto de perfil después de guardar
+
 /** Formulario para registrar una visita, con foto opcional. */
-export default function VisitForm({ url, onSaved }: { url: string; onSaved: (warning: string) => void }) {
+export default function VisitForm({ url, onSaved }: { url: string; onSaved: (r: SavedVisit) => void }) {
   const [date, setDate] = useState(todayAR);
   const [amount, setAmount] = useState('');
   const [service, setService] = useState('');
@@ -24,7 +28,7 @@ export default function VisitForm({ url, onSaved }: { url: string; onSaved: (war
   const unreadable = () => { setCropping(null); setError('No pudimos abrir esa foto. Probá con otra, en JPG o PNG.'); };
   async function cropped(profile: Blob) {
     try {
-      const full = await shrink(cropping!);
+      const full = await compressFull(cropping!);
       setPhoto({ full, profile, preview: URL.createObjectURL(profile) });
       setCropping(null);
     } catch { unreadable(); }
@@ -35,11 +39,11 @@ export default function VisitForm({ url, onSaved }: { url: string; onSaved: (war
     const body = new FormData();
     body.set('date', date); body.set('amount', amount); body.set('service', service);
     if (photo) { body.set('photo', photo.full, 'visita.jpg'); body.set('profile', photo.profile, 'perfil.jpg'); }
-    const r = await api<{ profileFailed?: boolean }>(url, 'POST', body);
+    const r = await api<SavedVisit>(url, 'POST', body);
     setBusy(false);
     if (r.error !== null) return setError(r.error);
     setAmount(''); setService(''); setPhoto(null); setDate(todayAR());
-    onSaved(r.data.profileFailed ? 'La visita se guardó con su foto, pero no se pudo cambiar la foto de perfil. Podés cambiarla desde “Editar”.' : '');
+    onSaved(r.data);
   }
 
   return (

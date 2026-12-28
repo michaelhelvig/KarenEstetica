@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/supabase';
 import { isAdmin } from '@/lib/adminAuth';
-import { offWeekdays } from '@/lib/availability';
+import { weekSchedule } from '@/lib/availability';
 import { addDays, nowAR } from '@/lib/dates';
 import { isRealDate, toAmount } from '@/lib/pets';
 
@@ -18,14 +18,14 @@ export async function GET(req: Request) {
     db().from('workers').select('id,name,active').order('sort_order'),
     db().from('daily_income').select('day,worker_id,amount')
       .gte('day', `${addDays(from, -1).slice(0, 7)}-01`).lt('day', `${addDays(from, 31).slice(0, 7)}-01`).gt('amount', 0).order('day'),
-    offWeekdays(),
+    weekSchedule(),
   ]);
   if (workers.error || entries.error) {
     console.error('[summary] ¿ejecutaste sql/resumen.sql?', workers.error ?? entries.error);
     return bad('No se pudo cargar el resumen.', 500);
   }
   return NextResponse.json({
-    workers: workers.data, offWeekdays: off,
+    workers: workers.data, offWeekdays: off.offWeekdays,
     entries: entries.data.filter((e) => e.day >= from),
     previous: entries.data.filter((e) => e.day < from),
   });
@@ -41,8 +41,10 @@ export async function PUT(req: Request) {
 
   const rows = list.filter((x) => x.v).map((x) => ({ day: b.day, worker_id: x.id, amount: x.v }));
   const empty = list.filter((x) => !x.v).map((x) => x.id);
-  const saved = rows.length ? await db().from('daily_income').upsert(rows, { onConflict: 'day,worker_id' }) : null;
-  const cleared = empty.length && !saved?.error ? await db().from('daily_income').delete().eq('day', b.day).in('worker_id', empty) : null;
+  const [saved, cleared] = await Promise.all([
+    rows.length ? db().from('daily_income').upsert(rows, { onConflict: 'day,worker_id' }) : null,
+    empty.length ? db().from('daily_income').delete().eq('day', b.day).in('worker_id', empty) : null,
+  ]);
   if (saved?.error || cleared?.error) {
     console.error('[summary]', saved?.error ?? cleared?.error);
     return bad('No se pudo guardar. Probá de nuevo.', 500);

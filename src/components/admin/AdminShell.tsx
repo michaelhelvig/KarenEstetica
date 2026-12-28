@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import InstallButton from '@/components/InstallButton';
-import { api, btnPrimary, UNAUTHORIZED } from '@/lib/adminUi';
+import { api, btnPrimary, PETS_URL, preload, summaryUrl, todayAR, UNAUTHORIZED } from '@/lib/adminUi';
 
 // Para sumar una sección nueva al panel: agregarla acá y crear su carpeta en src/app/admin.
 const SECTIONS = [
@@ -25,6 +25,13 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
     return () => window.removeEventListener(UNAUTHORIZED, toLogin);
   }, []);
   useEffect(() => { setOpen(false); }, [path]);
+  // Con la pantalla ya abierta, se traen las otras secciones para que entrar en ellas sea inmediato.
+  const onLogin = path === '/admin/login';
+  useEffect(() => {
+    if (onLogin) return;
+    const t = setTimeout(() => ['/api/admin', PETS_URL, summaryUrl(todayAR().slice(0, 7))].forEach(preload), 1000);
+    return () => clearTimeout(t);
+  }, [onLogin]);
   useEffect(() => {
     if (!open) return;
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
@@ -32,7 +39,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
     return () => window.removeEventListener('keydown', esc);
   }, [open]);
 
-  if (path === '/admin/login') return children;
+  if (onLogin) return children;
 
   return (
     <div className="lg:pl-72">

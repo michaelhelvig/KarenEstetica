@@ -1,16 +1,16 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { api, btnPrimary, input } from '@/lib/adminUi';
+import { api, btnPrimary, input, peek, petUrl, PETS_URL, preload } from '@/lib/adminUi';
 import { norm, photoUrl, type PetSummary } from '@/lib/pets';
 
 export default function Fichas() {
-  const [pets, setPets] = useState<PetSummary[] | null>(null);
+  const [pets, setPets] = useState(() => peek<{ pets: PetSummary[] }>(PETS_URL)?.pets ?? null);
   const [error, setError] = useState('');
   const [q, setQ] = useState('');
 
   useEffect(() => {
-    api<{ pets: PetSummary[] }>('/api/admin/pets').then((r) => (r.data ? setPets(r.data.pets) : setError(r.error)));
+    api<{ pets: PetSummary[] }>(PETS_URL).then((r) => (r.data ? setPets(r.data.pets) : setError(r.error)));
   }, []);
 
   const shown = pets?.filter((p) => norm(`${p.name} ${p.owner_name ?? ''}`).includes(norm(q.trim())));
@@ -36,7 +36,7 @@ export default function Fichas() {
           const src = photoUrl(p);
           return (
             <li key={p.id}>
-              <Link href={`/admin/fichas/${p.id}`} className="block overflow-hidden rounded-2xl bg-white shadow-sm transition hover:shadow-md">
+              <Link href={`/admin/fichas/${p.id}`} onPointerDown={() => preload(petUrl(p.id))} className="block overflow-hidden rounded-2xl bg-white shadow-sm transition hover:shadow-md">
                 <span className="grid aspect-square place-items-center bg-rose-soft text-6xl">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   {src ? <img src={src} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span aria-hidden>🐶</span>}

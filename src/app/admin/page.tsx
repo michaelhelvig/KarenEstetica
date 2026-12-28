@@ -3,17 +3,20 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import DateField from '@/components/admin/DateField';
 import DepositDialog from '@/components/admin/DepositDialog';
-import ManualBooking from '@/components/admin/ManualBooking';
+import ManualBooking, { type Slot } from '@/components/admin/ManualBooking';
 import MonthCalendar, { type DayInfo } from '@/components/admin/MonthCalendar';
 import PetLinkDialog from '@/components/admin/PetLinkDialog';
 import { useConfirm } from '@/components/admin/useConfirm';
 import StatusImageMaker from '@/components/StatusImageMaker';
-import { api, btnPrimary, fmt, money, todayAR, waLink } from '@/lib/adminUi';
-import { isRealDate, petOf, type PetSummary } from '@/lib/pets';
+import { api, btnPrimary, fmt, money, patchCache, peek, petUrl, PETS_URL, preload, todayAR, waLink } from '@/lib/adminUi';
+import { isRealDate, petOf, type Appt, type PetSummary } from '@/lib/pets';
 
-type Appt = { id: string; pet_name: string; owner_name: string; phone: string; service: string | null; appt_date: string; appt_time: string; status: string; deposit_amount: number; paid_at: string | null; mp_payment_id: string | null; pet_id: string | null };
 type VisitDay = { pet_id: string; visit_date: string };
 type Blocked = { day: string; reason: string | null };
+type Main = { appointments: Appt[]; blocked: Blocked[]; services: string[]; visits: VisitDay[]; schedule: Slot[][]; offWeekdays: number[]; firstDate: string | null };
+type History = { appointments: Appt[]; visits: VisitDay[] };
+const MAIN = '/api/admin';
+const historyUrl = (month: string) => `${MAIN}?month=${month}`;
 
 // Sólo los estados que piden hacer algo: que un turno está confirmado se da por hecho.
 const STATUS: Record<string, string> = { pending: 'Esperando pago', refund_pending: 'Devolver seña' };
@@ -34,16 +37,16 @@ export default function Calendario() {
   const router = useRouter();
   const dayList = useRef<HTMLElement>(null);
   const scrollToDay = useRef(false);
-  const [pets, setPets] = useState<PetSummary[] | null>(null);
+  // Arranca con lo último que se vio de esta pantalla, si se vuelve desde otra sección.
+  const [main, setMain] = useState(() => peek<Main>(MAIN));
+  const [history, setHistory] = useState<Record<string, History>>(() => { // turnos ya pasados, por mes (YYYY-MM): se traen al abrir cada mes
+    const month = todayAR().slice(0, 7), h = peek<History>(historyUrl(month));
+    return h ? { [month]: h } : {};
+  });
+  const [pets, setPets] = useState(() => peek<{ pets: PetSummary[] }>(PETS_URL)?.pets ?? null);
   const [linking, setLinking] = useState<Appt | null>(null); // turno al que se le está buscando la ficha
-  const [appts, setAppts] = useState<Appt[]>([]); // de hoy en adelante
-  const [past, setPast] = useState<Record<string, Appt[]>>({}); // historial, por mes (YYYY-MM): se trae al abrir cada mes
-  const [visits, setVisits] = useState<Record<string, VisitDay[]>>({}); // visitas cargadas en las fichas: las de hoy y las de cada mes abierto
-  const [firstDate, setFirstDate] = useState<string | null>(null); // turno más viejo
-  const [blocked, setBlocked] = useState<Blocked[]>([]);
-  const [off, setOff] = useState<number[]>([]); // días de la semana que no se trabaja (0 = domingo)
-  const [services, setServices] = useState<string[]>([]);
-  const [ready, setReady] = useState(false);
+  const version = useRef(0); // sube con cada cambio propio: descarta respuestas pedidas antes de ese cambio
+  const pending = useRef(0); // cambios que todavía se están guardando
   const [error, setError] = useState('');
   const [booking, setBooking] = useState(false); // ventana "Agendar turno"
   const [day, setDay] = useState('');
@@ -60,45 +63,66 @@ export default function Calendario() {
     if (isRealDate(d)) { setSel(d); setYm(d.slice(0, 7)); scrollToDay.current = true; }
   }, []);
   useEffect(() => { window.history.replaceState(null, '', sel ? `/admin?dia=${sel}` : '/admin'); }, [sel]);
+  const ready = !!main;
   useEffect(() => { if (ready && scrollToDay.current) { scrollToDay.current = false; dayList.current?.scrollIntoView(); } }, [ready, sel]);
-  useEffect(() => { api<{ pets: PetSummary[] }>('/api/admin/pets').then((r) => setPets(r.data?.pets ?? null)); }, []);
+  useEffect(() => { api<{ pets: PetSummary[] }>(PETS_URL).then((r) => r.data && setPets(r.data.pets)); }, []);
 
   const load = useCallback(async () => {
-    const r = await api<{ appointments: Appt[]; blocked: Blocked[]; services: string[]; visits: VisitDay[]; offWeekdays: number[]; firstDate: string | null }>('/api/admin');
+    const v = version.current;
+    const r = await api<Main>(MAIN);
     if (r.error !== null) return setError(r.error);
-    setAppts(r.data.appointments); setVisits((v) => ({ ...v, hoy: r.data.visits })); setBlocked(r.data.blocked); setServices(r.data.services); setOff(r.data.offWeekdays); setFirstDate(r.data.firstDate); setReady(true); setError('');
+    if (v === version.current && !pending.current) setMain(r.data);
   }, []);
   useEffect(() => { load(); }, [load]);
 
   const loadPast = useCallback(async (month: string) => {
     if (month > todayAR().slice(0, 7)) return;
-    const r = await api<{ appointments: Appt[]; visits: VisitDay[] }>(`/api/admin?month=${month}`);
+    const v = version.current;
+    const r = await api<History>(historyUrl(month));
     if (r.error !== null) return setError(r.error);
-    setPast((p) => ({ ...p, [month]: r.data.appointments }));
-    setVisits((v) => ({ ...v, [month]: r.data.visits }));
+    if (v === version.current && !pending.current) setHistory((h) => ({ ...h, [month]: r.data }));
   }, []);
   useEffect(() => { loadPast(ym); }, [loadPast, ym]);
   // Al volver a la app (por ejemplo tocando una notificación) se refrescan los turnos.
   useEffect(() => {
-    const onVisible = () => { if (document.visibilityState === 'visible') load(); };
+    const onVisible = () => { if (document.visibilityState === 'visible') { setError(''); load(); } };
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, [load]);
 
-  const act = async (body: object) => {
-    setError('');
-    const r = await api('/api/admin', 'POST', body);
-    if (r.error !== null) return setError(r.error);
-    load(); loadPast(ym);
+  // Lo recordado sigue a lo que se ve: al volver de otra sección no reaparece, por ejemplo, un turno recién cancelado.
+  useEffect(() => { if (main) patchCache<Main>(MAIN, () => main); }, [main]);
+  useEffect(() => { for (const [m, h] of Object.entries(history)) patchCache<History>(historyUrl(m), () => h); }, [history]);
+
+  /** Muestra el cambio al instante y lo guarda por detrás. Si falla, vuelve a lo que dice la base y avisa. */
+  const act = async (body: object, show: () => void) => {
+    setError(''); show();
+    version.current++; pending.current++;
+    const r = await api(MAIN, 'POST', body);
+    pending.current--;
+    if (pending.current && r.error === null) return; // recarga el último
+    await Promise.all([load(), loadPast(ym)]);
+    if (r.error !== null) setError(r.error);
   };
+  const setAppts = (fn: (list: Appt[]) => Appt[]) => {
+    setMain((m) => m && { ...m, appointments: fn(m.appointments) });
+    setHistory((h) => Object.fromEntries(Object.entries(h).map(([k, x]) => [k, { ...x, appointments: fn(x.appointments) }])));
+  };
+  const setBlocked = (fn: (list: Blocked[]) => Blocked[]) => setMain((m) => m && { ...m, blocked: fn(m.blocked) });
+
+  const cancel = (a: Appt) => act({ action: 'cancel', id: a.id }, () => setAppts((l) => l.filter((x) => x.id !== a.id)));
+  const saveDeposit = (a: Appt, amount: number | null) => act({ action: 'deposit', id: a.id, amount }, () => setAppts((l) => l.map((x) => (x.id !== a.id ? x
+    : { ...x, deposit_amount: amount ?? x.deposit_amount, paid_at: amount === null ? null : new Date().toISOString() }))));
+  const reopen = (date: string) => act({ action: 'unblock', date }, () => setBlocked((l) => l.filter((b) => b.day !== date)));
+  const closeDay = (date: string) => act({ action: 'block', date }, () => setBlocked((l) => [...l.filter((b) => b.day !== date), { day: date, reason: null }].sort((a, b) => a.day.localeCompare(b.day))));
 
   const byDate = useMemo(() => {
     const m: Record<string, Appt[]> = {};
-    for (const a of [...Object.values(past).flat(), ...appts]) (m[a.appt_date] ??= []).push(a);
+    for (const a of [...Object.values(history).flatMap((h) => h.appointments), ...(main?.appointments ?? [])]) (m[a.appt_date] ??= []).push(a);
     return m;
-  }, [appts, past]);
-  const visited = useMemo(() => new Set(Object.values(visits).flat().map((v) => `${v.pet_id}|${v.visit_date}`)), [visits]);
-  const blockedSet = useMemo(() => new Set(blocked.map((b) => b.day)), [blocked]);
+  }, [main, history]);
+  const visited = useMemo(() => new Set([...Object.values(history).flatMap((h) => h.visits), ...(main?.visits ?? [])].map((v) => `${v.pet_id}|${v.visit_date}`)), [main, history]);
+  const blockedSet = useMemo(() => new Set(main?.blocked.map((b) => b.day)), [main]);
 
   const info: DayInfo = useMemo(() => ({
     counts: Object.fromEntries(Object.entries(byDate).map(([d, list]) => [d, list.length])),
@@ -106,7 +130,8 @@ export default function Calendario() {
     blocked: blockedSet,
   }), [byDate, blockedSet]);
 
-  if (!ready) return <p>{error || 'Cargando…'}</p>;
+  if (!main) return <p>{error || 'Cargando…'}</p>;
+  const { blocked, services, schedule, offWeekdays: off, firstDate } = main;
 
   const dates = sel ? [sel] : Object.keys(byDate).filter((d) => d >= today).sort();
   const selOff = !!sel && off.includes(new Date(`${sel}T00:00:00Z`).getUTCDay());
@@ -131,7 +156,7 @@ export default function Calendario() {
           {sel && (
             <div className="flex gap-2 text-sm">
               {!selPast && (!selOff || blockedSet.has(sel)) && (
-                <button onClick={() => act({ action: blockedSet.has(sel) ? 'unblock' : 'block', date: sel })} className="rounded-lg border-2 border-ink/15 px-3 py-1.5 font-semibold">
+                <button onClick={() => (blockedSet.has(sel) ? reopen(sel) : closeDay(sel))} className="rounded-lg border-2 border-ink/15 px-3 py-1.5 font-semibold">
                   {blockedSet.has(sel) ? 'Reabrir este día' : 'Cerrar este día'}
                 </button>
               )}
@@ -141,7 +166,7 @@ export default function Calendario() {
         </div>
 
         {dates.length === 0 && <p className="text-ink/60">Todavía no hay turnos cargados.</p>}
-        {sel && !byDate[sel] && <p className="text-ink/60">{selPast ? (past[sel.slice(0, 7)] ? 'No hubo turnos este día.' : 'Cargando…') : blockedSet.has(sel) ? 'Día cerrado.' : selOff ? 'No se trabaja este día. Si hace falta, igual podés agendar un turno.' : 'No hay turnos este día.'}</p>}
+        {sel && !byDate[sel] && <p className="text-ink/60">{selPast ? (history[sel.slice(0, 7)] ? 'No hubo turnos este día.' : 'Cargando…') : blockedSet.has(sel) ? 'Día cerrado.' : selOff ? 'No se trabaja este día. Si hace falta, igual podés agendar un turno.' : 'No hay turnos este día.'}</p>}
 
         {dates.filter((d) => byDate[d]).map((d) => (
           <div key={d} className="space-y-2">
@@ -166,10 +191,10 @@ export default function Calendario() {
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                 {(petId || pets) && (
-                  <button type="button" onClick={() => (petId ? router.push(`/admin/fichas/${petId}`) : setLinking(a))}
+                  <button type="button" onPointerDown={() => petId && preload(petUrl(petId))} onClick={() => (petId ? router.push(`/admin/fichas/${petId}`) : setLinking(a))}
                     className="rounded-lg border-2 border-transparent bg-rose-soft px-3 py-1.5 text-sm font-semibold transition hover:bg-rose/30">🐶 {petId ? 'Ver ficha' : 'Buscar ficha'}</button>
                 )}
-                {a.appt_date >= today && <button onClick={async () => { if (await ask({ title: `¿Cancelar el turno de ${a.pet_name}?`, text: `Es el ${fmt(a.appt_date)} a las ${a.appt_time.slice(0, 5)}.`, yes: 'Sí, cancelar' })) act({ action: 'cancel', id: a.id }); }}
+                {a.appt_date >= today && <button onClick={async () => { if (await ask({ title: `¿Cancelar el turno de ${a.pet_name}?`, text: `Es el ${fmt(a.appt_date)} a las ${a.appt_time.slice(0, 5)}.`, yes: 'Sí, cancelar' })) cancel(a); }}
                   className="rounded-lg border-2 border-red-300 px-3 py-1.5 text-sm font-semibold text-red-700">Cancelar</button>}
                 </div>
               </div>
@@ -181,13 +206,13 @@ export default function Calendario() {
 
       <section className="space-y-3">
         <h2 className="font-display text-2xl font-semibold">Días cerrados</h2>
-        <form onSubmit={(e) => { e.preventDefault(); if (day) { act({ action: 'block', date: day }); setDay(''); } }} className="flex flex-wrap items-end gap-2">
+        <form onSubmit={(e) => { e.preventDefault(); if (day) { closeDay(day); setDay(''); } }} className="flex flex-wrap items-end gap-2">
           <DateField label="Día a cerrar" value={day} min={today} info={info} off={off} onChange={setDay} />
           <button disabled={!day} className="rounded-xl bg-ink px-4 py-2.5 font-semibold text-white disabled:opacity-50">Cerrar día</button>
         </form>
         <div className="flex flex-wrap gap-2">
           {blocked.map((b) => (
-            <button key={b.day} onClick={() => act({ action: 'unblock', date: b.day })} title="Tocar para reabrir"
+            <button key={b.day} onClick={() => reopen(b.day)} title="Tocar para reabrir"
               className="rounded-full bg-ink/10 px-3 py-1 text-sm font-semibold text-ink/70">{fmt(b.day)} ✕</button>
           ))}
         </div>
@@ -197,14 +222,19 @@ export default function Calendario() {
       {confirmDialog}
       {depositOf && (
         <DepositDialog petName={depositOf.pet_name} amount={depositOf.paid_at ? Number(depositOf.deposit_amount) : null}
-          onClose={() => setDepositOf(null)} onSave={(amount) => act({ action: 'deposit', id: depositOf.id, amount })} />
+          onClose={() => setDepositOf(null)} onSave={(amount) => saveDeposit(depositOf, amount)} />
       )}
 
       {linking && <PetLinkDialog appt={linking} pets={pets ?? []} onClose={() => setLinking(null)} onLinked={(id) => router.push(`/admin/fichas/${id}`)} />}
 
       {booking && (
-        <ManualBooking initialDate={sel && sel >= today ? sel : today} services={services} info={info} off={off} onClose={() => setBooking(false)}
-          onSaved={(d) => { setBooking(false); setSel(d); setYm(d.slice(0, 7)); load(); }} />
+        <ManualBooking initialDate={sel && sel >= today ? sel : today} services={services} schedule={schedule} byDate={byDate} pets={pets ?? []} info={info} off={off} onClose={() => setBooking(false)}
+          onSaved={(a) => {
+            setBooking(false); setSel(a.appt_date); setYm(a.appt_date.slice(0, 7));
+            version.current++;
+            setMain((m) => m && { ...m, appointments: [...m.appointments, a].sort((x, y) => (x.appt_date + x.appt_time).localeCompare(y.appt_date + y.appt_time)) });
+            load();
+          }} />
       )}
     </div>
   );

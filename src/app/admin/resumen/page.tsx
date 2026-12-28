@@ -5,7 +5,7 @@ import DateField from '@/components/admin/DateField';
 import DayAppointments from '@/components/admin/DayAppointments';
 import MonthBars from '@/components/admin/MonthBars';
 import { useConfirm } from '@/components/admin/useConfirm';
-import { api, btnPrimary, digits, fmt, MESES, money, monthName, shiftMonth, thousands, todayAR } from '@/lib/adminUi';
+import { api, btnPrimary, digits, fmt, MESES, money, monthName, patchCache, peek, shiftMonth, summaryUrl, thousands, todayAR } from '@/lib/adminUi';
 
 type Worker = { id: number; name: string; active: boolean };
 type Entry = { day: string; worker_id: number; amount: number };
@@ -26,7 +26,10 @@ export default function Resumen() {
   const router = useRouter();
   const today = todayAR();
   const thisMonth = today.slice(0, 7);
-  const [months, setMonths] = useState<Record<string, Month>>({}); // se trae cada mes al mirarlo
+  const [months, setMonths] = useState<Record<string, Month>>(() => { // se trae cada mes al mirarlo
+    const m = peek<Month>(summaryUrl(thisMonth));
+    return m ? { [thisMonth]: m } : {};
+  });
   const [ym, setYm] = useState(thisMonth); // mes del total y los gráficos
   const [day, setDay] = useState(today); // día que se está cargando
   const [draft, setDraft] = useState<Record<number, string>>({}); // montos escritos y todavía sin guardar
@@ -38,13 +41,13 @@ export default function Resumen() {
   const form = useRef<HTMLElement>(null);
 
   const load = useCallback(async (month: string) => {
-    const r = await api<Month>(`/api/admin/summary?month=${month}`);
+    const r = await api<Month>(summaryUrl(month));
     if (r.error !== null) return setError(r.error);
     setMonths((m) => ({ ...m, [month]: r.data }));
   }, []);
   useEffect(() => { load(ym); setAll(false); }, [load, ym]);
   const dayMonth = day.slice(0, 7);
-  useEffect(() => { load(dayMonth); }, [load, dayMonth]);
+  useEffect(() => { if (dayMonth !== ym) load(dayMonth); }, [load, dayMonth, ym]);
 
   const marked = useMemo(() => new Set(Object.values(months).flatMap((m) => m.entries.map((e) => e.day))), [months]);
 
@@ -74,8 +77,16 @@ export default function Resumen() {
     const amounts = Object.fromEntries(team.map((w) => [w.id, Number(value(w.id)) || null]));
     const r = await api('/api/admin/summary', 'PUT', { day, amounts });
     if (r.error !== null) { setBusy(false); return setError(r.error); }
-    await load(dayMonth);
-    if (shiftMonth(dayMonth, 1) in months) load(shiftMonth(dayMonth, 1)); // ese mes se compara con éste
+    // Se refleja lo guardado sin volver a pedir el mes. El siguiente también cambia: se compara con éste.
+    const update = (list: Entry[]) => [...list.filter((x) => x.day !== day),
+      ...Object.entries(amounts).flatMap(([id, amount]) => (amount ? [{ day, worker_id: Number(id), amount }] : []))];
+    const next = shiftMonth(dayMonth, 1);
+    const patch = (month: string, fn: (m: Month) => Month) => {
+      setMonths((x) => (x[month] ? { ...x, [month]: fn(x[month]) } : x));
+      patchCache<Month>(summaryUrl(month), fn);
+    };
+    patch(dayMonth, (m) => ({ ...m, entries: update(m.entries) }));
+    patch(next, (m) => ({ ...m, previous: update(m.previous) }));
     setDraft({}); setBusy(false); setSaved(true);
   }
 

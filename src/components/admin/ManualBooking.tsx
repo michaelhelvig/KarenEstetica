@@ -4,26 +4,24 @@ import { api, btnGhost, btnPrimary, digits, fmt, input, label, thousands, todayA
 import DateField from './DateField';
 import type { DayInfo } from './MonthCalendar';
 import TimeField from './TimeField';
-import type { PetSummary } from '@/lib/pets';
+import type { Appt, PetSummary } from '@/lib/pets';
 
-type Slot = { time: string; end: string };
-type Day = { slots: Slot[]; taken: { time: string; pet: string }[]; closed: boolean };
+export type Slot = { time: string; end: string };
 const mins = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 const field = `${input} w-full`;
 
 /** Ventana para agendar un turno a mano (los que Karen arregla por WhatsApp, teléfono o en el local). */
-export default function ManualBooking({ initialDate, services, info, off, onClose, onSaved }: {
-  initialDate: string; services: string[]; info: DayInfo; off: number[]; onClose: () => void; onSaved: (date: string) => void;
+export default function ManualBooking({ initialDate, services, schedule, byDate, pets, info, off, onClose, onSaved }: {
+  initialDate: string; services: string[]; schedule: Slot[][]; byDate: Record<string, Appt[]>; pets: PetSummary[];
+  info: DayInfo; off: number[]; onClose: () => void; onSaved: (a: Appt) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [pets, setPets] = useState<PetSummary[]>([]);
   const [petName, setPetName] = useState('');
   const [petId, setPetId] = useState<string | null>(null); // ficha elegida: el turno queda vinculado y no se sugieren más
   const [ownerName, setOwnerName] = useState('');
   const [phone, setPhone] = useState('');
   const [service, setService] = useState(services[0] ?? '');
   const [date, setDate] = useState(initialDate);
-  const [day, setDay] = useState<Day | null>(null);
   const [time, setTime] = useState('');
   const [custom, setCustom] = useState(false);
   const [deposit, setDeposit] = useState<boolean | null>(null);
@@ -32,26 +30,23 @@ export default function ManualBooking({ initialDate, services, info, off, onClos
   const [error, setError] = useState('');
 
   useEffect(() => { dialog.current?.showModal(); }, []);
-  useEffect(() => { api<{ pets: PetSummary[] }>('/api/admin/pets').then((r) => r.data && setPets(r.data.pets)); }, []);
-  useEffect(() => {
-    setDay(null); setTime('');
-    let alive = true;
-    api<Day>(`/api/admin/slots?date=${date}`).then((r) => {
-      if (!alive) return;
-      if (r.data) setDay(r.data); else setError(r.error);
-    });
-    return () => { alive = false; };
-  }, [date]);
+
+  // Los horarios salen de lo que el calendario ya tiene cargado. Si justo se ocupó desde otro dispositivo, avisa al guardar.
+  const day = {
+    slots: schedule[new Date(`${date}T00:00:00Z`).getUTCDay()] ?? [],
+    taken: (byDate[date] ?? []).filter((a) => a.status !== 'refund_pending').map((a) => ({ time: a.appt_time.slice(0, 5), pet: a.pet_name })),
+    closed: info.blocked.has(date),
+  };
 
   const q = petName.trim().toLowerCase();
   const matches = q && !petId ? pets.filter((p) => p.name.toLowerCase().includes(q)).slice(0, 4) : [];
   const inSlot = (t: string, s?: Slot) => !!s && t >= s.time && t < s.end;
-  const takenIn = (s: Slot) => day?.taken.find((x) => inSlot(x.time, s));
-  const noGrid = !!day && (day.closed || day.slots.length === 0);
+  const takenIn = (s: Slot) => day.taken.find((x) => inSlot(x.time, s));
+  const noGrid = day.closed || day.slots.length === 0;
   const showCustom = custom || noGrid;
   // Con hora a mano se avisa si cae en el mismo turno que otro perrito, o a menos de media hora.
   const clash = showCustom && time
-    ? day?.taken.find((x) => inSlot(x.time, day.slots.find((s) => inSlot(time, s))) || Math.abs(mins(x.time) - mins(time)) < 30) : undefined;
+    ? day.taken.find((x) => inSlot(x.time, day.slots.find((s) => inSlot(time, s))) || Math.abs(mins(x.time) - mins(time)) < 30) : undefined;
 
   async function save(e: React.FormEvent) {
     e.preventDefault(); setError('');
@@ -59,10 +54,10 @@ export default function ManualBooking({ initialDate, services, info, off, onClos
     if (deposit === null) return setError('Indicá si abonó la seña: SI o NO.');
     if (deposit && !Number(depositAmount)) return setError('Completá cuánto dejó de seña.');
     setBusy(true);
-    const r = await api('/api/admin/appointments', 'POST', { petId, petName, ownerName, phone, service, date, time, deposit: deposit ? Number(depositAmount) : null });
+    const r = await api<{ appointment: Appt }>('/api/admin/appointments', 'POST', { petId, petName, ownerName, phone, service, date, time, deposit: deposit ? Number(depositAmount) : null });
     setBusy(false);
-    if (r.error) return setError(r.error);
-    onSaved(date);
+    if (r.error !== null) return setError(r.error);
+    onSaved(r.data.appointment);
   }
 
   return (
@@ -105,15 +100,14 @@ export default function ManualBooking({ initialDate, services, info, off, onClos
             </div>
           )}
           <div className="sm:col-span-2">
-            <DateField label="Fecha" value={date} min={todayAR()} info={info} off={off} onChange={(d) => { setError(''); setDate(d); }} />
+            <DateField label="Fecha" value={date} min={todayAR()} info={info} off={off} onChange={(d) => { setError(''); setTime(''); setDate(d); }} />
           </div>
         </div>
 
         <fieldset>
           <legend className={label}>Horario</legend>
-          {!day && !error && <p className="text-sm text-ink/60">Buscando horarios…</p>}
           {noGrid && <p className="mb-2 text-sm text-ink/70">El {fmt(date)} {day.closed ? 'está marcado como cerrado' : 'no hay horario de atención'}. Si igual lo querés agendar, elegí la hora.</p>}
-          {day && !showCustom && (
+          {!showCustom && (
             <div className="grid grid-cols-4 gap-2">
               {day.slots.map((s) => {
                 const t = s.time, who = takenIn(s);
@@ -124,9 +118,9 @@ export default function ManualBooking({ initialDate, services, info, off, onClos
               })}
             </div>
           )}
-          {day && showCustom && <TimeField label="Hora del turno" value={time} onChange={setTime} />}
+          {showCustom && <TimeField label="Hora del turno" value={time} onChange={setTime} />}
           {clash && <p className="mt-2 text-sm font-semibold text-amber-700">Se superpone con el turno de {clash.pet} ({clash.time}).</p>}
-          {day && !noGrid && (
+          {!noGrid && (
             <button type="button" onClick={() => { setCustom((c) => !c); setTime(''); }} className="mt-2 block py-1 text-sm underline">
               {custom ? 'Ver los horarios habituales' : 'Poner otro horario'}
             </button>

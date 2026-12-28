@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { api, money } from '@/lib/adminUi';
+import { api, money, peek } from '@/lib/adminUi';
 
 type Appt = { id: string; pet_name: string; owner_name: string; service: string | null; appt_time: string; status: string; deposit_amount: number; paid_at: string | null };
 
@@ -11,8 +11,9 @@ export default function DayAppointments({ day, onOpenCalendar }: { day: string; 
 
   useEffect(() => {
     let alive = true;
-    setList(null); setError('');
-    api<{ appointments: Appt[] }>(`/api/admin?day=${day}`).then((r) => {
+    const url = `/api/admin?day=${day}`;
+    setList(peek<{ appointments: Appt[] }>(url)?.appointments ?? null); setError('');
+    api<{ appointments: Appt[] }>(url).then((r) => {
       if (!alive) return;
       if (r.data) setList(r.data.appointments); else setError(r.error);
     });

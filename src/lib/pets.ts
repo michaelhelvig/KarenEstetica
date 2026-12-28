@@ -15,13 +15,18 @@ export type PetFields = {
 };
 export type Pet = PetFields & { id: string; photo_path: string | null };
 export type PetSummary = Pick<Pet, 'id' | 'name' | 'owner_name' | 'phone' | 'photo_path'>;
+export type Appt = {
+  id: string; pet_name: string; owner_name: string; phone: string; service: string | null; appt_date: string; appt_time: string;
+  status: string; deposit_amount: number; paid_at: string | null; mp_payment_id: string | null; pet_id: string | null;
+};
 export type Visit = { id: string; visit_date: string; amount: number; service: string | null; photo_path: string | null };
 
-/** El nombre del archivo cambia con cada foto nueva, así que sirve para que el navegador no muestre una vieja. */
-export const photoUrl = (p: { id: string; photo_path: string | null }) =>
-  p.photo_path ? `/api/admin/pets/${p.id}/photo?v=${encodeURIComponent(p.photo_path)}` : null;
+/** El nombre del archivo cambia con cada foto nueva, así que el navegador puede guardarlas para siempre sin mostrar una vieja. */
+export const photoUrl = (p: { photo_path: string | null }) =>
+  p.photo_path ? `/api/admin/photo/${p.photo_path}` : null;
 
-export const visitPhotoUrl = (petId: string, v: Visit) => (v.photo_path ? `/api/admin/pets/${petId}/visits/${v.id}/photo` : null);
+/** Foto de una visita como se encuadró, para el historial. La completa es photoUrl(visita). */
+export const visitThumbUrl = (v: Visit) => (v.photo_path ? `/api/admin/photo/${v.photo_path.replace('.jpg', '-recorte.jpg')}` : undefined);
 
 /** Para comparar textos sin importar tildes ni mayúsculas ("Simón" = "simon"). */
 export const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();

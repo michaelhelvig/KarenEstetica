@@ -1,24 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { btnGhost, btnPrimary } from '@/lib/adminUi';
-
-/** Achica una foto entera, sin recortarla (las del celular pesan varios MB), y la pasa a JPEG. */
-export async function shrink(src: string, max = 1400): Promise<Blob> {
-  const img = new Image();
-  img.src = src;
-  await img.decode();
-  const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
-  const c = document.createElement('canvas');
-  c.width = Math.max(1, Math.round(img.naturalWidth * k));
-  c.height = Math.max(1, Math.round(img.naturalHeight * k));
-  const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#fff'; // los PNG transparentes quedarían con fondo negro
-  ctx.fillRect(0, 0, c.width, c.height);
-  ctx.drawImage(img, 0, 0, c.width, c.height);
-  const blob = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/jpeg', 0.85));
-  if (!blob) throw new Error('sin imagen');
-  return blob;
-}
+import { compress, SQUARE } from '@/lib/image';
 
 type View = { zoom: number; cx: number; cy: number }; // cx, cy: centro del recuadro, en píxeles de la foto
 const MAX_ZOOM = 4;
@@ -72,16 +55,14 @@ export default function Cropper({ src, title = 'Encuadrar foto', onDone, onCance
     change((v) => ({ ...v, cx: v.cx + d[0] * sideOf(v.zoom) * 0.05, cy: v.cy + d[1] * sideOf(v.zoom) * 0.05 }));
   }
 
-  function done() {
+  async function done() {
     if (!size || !img.current) return;
     const side = sideOf(view.zoom);
-    const c = document.createElement('canvas');
-    c.width = c.height = Math.max(1, Math.round(Math.min(1000, side)));
-    const ctx = c.getContext('2d')!;
-    ctx.fillStyle = '#fff'; // los PNG transparentes quedarían con fondo negro
-    ctx.fillRect(0, 0, c.width, c.height);
-    ctx.drawImage(img.current, view.cx - side / 2, view.cy - side / 2, side, side, 0, 0, c.width, c.height);
-    c.toBlob((b) => (b ? onDone(b) : onError()), 'image/jpeg', 0.85);
+    let blob: Blob;
+    try {
+      blob = await compress(img.current, { x: view.cx - side / 2, y: view.cy - side / 2, w: side, h: side }, SQUARE);
+    } catch { return onError(); }
+    onDone(blob);
   }
 
   const side = sideOf(view.zoom);

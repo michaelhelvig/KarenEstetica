@@ -24,6 +24,11 @@ Es un sistema privado: no hay página pública. `/` lleva a `/admin` y, sin sesi
 - **Resumen** (`/admin/resumen`): lo que facturó cada una por día y el total del mes. El equipo está en la tabla `workers`.
 - Para sumar otra: agregarla en `SECTIONS` (`src/components/admin/AdminShell.tsx`) y crear su carpeta en `src/app/admin`.
 
+## Fotos y velocidad
+- Las fotos se comprimen en el navegador (`src/lib/image.ts`): hasta 170 KB la completa y 60 KB la encuadrada.
+- `api()` recuerda la última respuesta de cada GET: al volver a una sección se ve al instante y se actualiza por detrás.
+- La región de las funciones de Vercel tiene que ser la misma que la del proyecto de Supabase (Settings > Functions).
+
 ## Configuración desde Supabase (Table Editor)
 - `settings`: hasta cuántos días adelante y con qué anticipación aparecen horarios
   en la imagen para estados.

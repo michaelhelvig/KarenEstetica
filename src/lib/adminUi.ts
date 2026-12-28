@@ -25,6 +25,20 @@ export function waLink(phone: string) {
   return `https://wa.me/${d.length === 10 ? `549${d}` : d}`;
 }
 
+/**
+ * Última respuesta de cada GET. Al volver a una sección se muestra al instante lo último que se vio,
+ * y mientras tanto se pide de nuevo. Vive en memoria: se vacía al recargar la página o cerrar sesión.
+ */
+const cache = new Map<string, unknown>();
+export const peek = <T,>(url: string) => cache.get(url) as T | undefined;
+export const patchCache = <T,>(url: string, fn: (old: T) => T) => { if (cache.has(url)) cache.set(url, fn(cache.get(url) as T)); };
+/** Pide algo por adelantado, si todavía no se tiene. */
+export const preload = (url: string) => { if (!cache.has(url)) api(url); };
+
+export const PETS_URL = '/api/admin/pets';
+export const petUrl = (id: string) => `${PETS_URL}/${id}`;
+export const summaryUrl = (month: string) => `/api/admin/summary?month=${month}`;
+
 export const UNAUTHORIZED = 'admin-unauthorized';
 
 /** fetch para el panel: nunca lanza error. Si la sesión venció, avisa para que se muestre el login. */
@@ -36,6 +50,7 @@ export async function api<T = unknown>(url: string, method = 'GET', body?: objec
     if (r.status === 401) window.dispatchEvent(new Event(UNAUTHORIZED));
     const d = await r.json().catch(() => null);
     if (!r.ok) return { data: null, error: d?.error ?? 'Algo salió mal. Probá de nuevo.' };
+    if (method === 'GET') cache.set(url, d);
     return { data: d as T, error: null };
   } catch {
     return { data: null, error: 'Sin conexión. Probá de nuevo.' };

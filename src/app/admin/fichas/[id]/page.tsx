@@ -7,14 +7,16 @@ import PetForm from '@/components/admin/PetForm';
 import PhotoViewer from '@/components/admin/PhotoViewer';
 import VisitForm from '@/components/admin/VisitForm';
 import { useConfirm } from '@/components/admin/useConfirm';
-import { api, btnGhost, fmt, money, waLink } from '@/lib/adminUi';
-import { photoUrl, visitPhotoUrl, type Pet, type Visit } from '@/lib/pets';
+import { api, btnGhost, fmt, money, patchCache, peek, petUrl, PETS_URL, waLink } from '@/lib/adminUi';
+import { photoUrl, visitThumbUrl, type Pet, type PetSummary, type Visit } from '@/lib/pets';
+
+type Data = { pet: Pet; visits: Visit[] }; // visits: de la más nueva a la más vieja
 
 export default function Ficha() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const url = `/api/admin/pets/${id}`;
-  const [d, setD] = useState<{ pet: Pet; visits: Visit[] } | null>(null);
+  const url = petUrl(id);
+  const [d, setD] = useState(() => peek<Data>(url) ?? null);
   const [error, setError] = useState('');
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -22,10 +24,18 @@ export default function Ficha() {
   const [ask, confirmDialog] = useConfirm();
 
   const load = useCallback(async () => {
-    const r = await api<{ pet: Pet; visits: Visit[] }>(url);
+    const r = await api<Data>(url);
     if (r.data) setD(r.data); else setError(r.error);
   }, [url]);
   useEffect(() => { load(); }, [load]);
+
+  /** Refleja en pantalla lo que ya se guardó, sin volver a pedir la ficha. */
+  function show(photo_path: string | null, fn: (v: Visit[]) => Visit[]) {
+    const next = (x: Data): Data => ({ pet: { ...x.pet, photo_path }, visits: fn(x.visits) });
+    setD((x) => x && next(x));
+    patchCache<Data>(url, next);
+    patchCache<{ pets: PetSummary[] }>(PETS_URL, (x) => ({ pets: x.pets.map((p) => (p.id === id ? { ...p, photo_path } : p)) }));
+  }
 
   const alertBox = error && <p role="alert" className="rounded-lg bg-red-100 px-3 py-2 text-sm text-red-800">{error}</p>;
   const back = <Link href="/admin/fichas" className="inline-block py-1 text-sm underline">‹ Todas las fichas</Link>;
@@ -51,11 +61,21 @@ export default function Ficha() {
   }
   async function remove() {
     if (!(await ask({ title: `¿Borrar la ficha de ${pet.name}?`, text: 'Se borran también sus visitas y todas sus fotos. No se puede deshacer.', yes: 'Sí, borrar' }))) return;
-    if (await change(url, 'DELETE')) router.replace('/admin/fichas');
+    if (!(await change(url, 'DELETE'))) return;
+    patchCache<{ pets: PetSummary[] }>(PETS_URL, (x) => ({ pets: x.pets.filter((p) => p.id !== id) }));
+    router.replace('/admin/fichas');
   }
   async function removeVisit(v: Visit) {
-    if (!(await ask({ title: '¿Borrar esta visita?', text: `Es la del ${fmt(v.visit_date)}, por ${money(v.amount)}. No se puede deshacer.`, yes: 'Sí, borrar' }))) return;
-    if (await change(`${url}/visits`, 'DELETE', { visitId: v.id })) load();
+    const withPhoto = visits.filter((x) => x.photo_path); // de la más nueva a la más vieja
+    const profile = withPhoto[0]?.id !== v.id ? ''
+      : withPhoto.length > 1 ? ' La foto de perfil pasa a ser la de la visita anterior.' : ' La ficha queda sin foto de perfil.';
+    if (!(await ask({ title: '¿Borrar esta visita?', text: `Es la del ${fmt(v.visit_date)}, por ${money(v.amount)}.${profile} No se puede deshacer.`, yes: 'Sí, borrar' }))) return;
+    setError('');
+    show(pet.photo_path, (l) => l.filter((x) => x.id !== v.id)); // desaparece al instante; la foto de perfil cambia al confirmarse
+    const r = await api<{ photo_path: string | null; profileFailed?: boolean }>(`${url}/visits`, 'DELETE', { visitId: v.id });
+    if (r.error !== null) { await load(); return setError(r.error); }
+    if (r.data.profileFailed) setError('La visita se borró, pero no se pudo actualizar la foto de perfil. Podés cambiarla desde “Editar”.');
+    show(r.data.photo_path, (l) => l);
   }
 
   const rows: [string, React.ReactNode][] = [
@@ -95,7 +115,10 @@ export default function Ficha() {
 
       <section className="space-y-4 rounded-3xl bg-white p-5 shadow-sm sm:p-6">
         <h2 className="font-display text-2xl font-semibold">Visitas a la pelu</h2>
-        <VisitForm url={`${url}/visits`} onSaved={(warning) => { setError(warning); load(); }} />
+        <VisitForm url={`${url}/visits`} onSaved={({ visit, photo_path, profileFailed }) => {
+          setError(profileFailed ? 'La visita se guardó con su foto, pero no se pudo cambiar la foto de perfil. Podés cambiarla desde “Editar”.' : '');
+          show(photo_path, (l) => [visit, ...l].sort((a, b) => b.visit_date.localeCompare(a.visit_date))); // a igual fecha, primero la recién cargada
+        }} />
         <h3 className="pt-2 font-display text-xl font-semibold">Historial de visitas</h3>
         {visits.length === 0 ? <p className="text-ink/70">Todavía no hay visitas registradas.</p> : (
           <ul className="space-y-3">
@@ -112,7 +135,7 @@ export default function Ficha() {
                 {v.photo_path && (
                   <button type="button" onClick={() => setViewing(v)} aria-label={`Ver foto de la visita del ${fmt(v.visit_date)}`} className="mb-2 mt-2 block h-28 w-28 overflow-hidden rounded-xl bg-rose-soft">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={`${visitPhotoUrl(pet.id, v)}?recorte=1`} alt="" loading="lazy" className="h-full w-full object-cover" />
+                    <img src={visitThumbUrl(v)} alt="" loading="lazy" className="h-full w-full object-cover" />
                   </button>
                 )}
               </li>
@@ -120,7 +143,7 @@ export default function Ficha() {
           </ul>
         )}
       </section>
-      {viewing && <PhotoViewer src={visitPhotoUrl(pet.id, viewing)!} title={`${pet.name} · ${fmt(viewing.visit_date)}`} onClose={() => setViewing(null)} />}
+      {viewing && <PhotoViewer src={photoUrl(viewing)!} title={`${pet.name} · ${fmt(viewing.visit_date)}`} onClose={() => setViewing(null)} />}
       {confirmDialog}
     </div>
   );

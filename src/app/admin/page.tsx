@@ -9,7 +9,7 @@ import MonthCalendar, { type DayInfo } from '@/components/admin/MonthCalendar';
 import PetLinkDialog from '@/components/admin/PetLinkDialog';
 import { useConfirm } from '@/components/admin/useConfirm';
 import StatusImageMaker from '@/components/StatusImageMaker';
-import { api, btnPrimary, fmt, money, patchCache, peek, petUrl, PETS_URL, preload, todayAR, waLink } from '@/lib/adminUi';
+import { api, btnPrimary, dayTitle, fmt, money, patchCache, peek, petUrl, PETS_URL, preload, todayAR, waLink } from '@/lib/adminUi';
 import { isRealDate, petOf, type Appt, type PetSummary } from '@/lib/pets';
 
 type VisitDay = { pet_id: string; visit_date: string };
@@ -21,18 +21,6 @@ const historyUrl = (month: string) => `${MAIN}?month=${month}`;
 
 // Sólo los estados que piden hacer algo: que un turno está confirmado se da por hecho.
 const STATUS: Record<string, string> = { pending: 'Esperando pago', refund_pending: 'Devolver seña' };
-
-const addDay = (d: string, n: number) => {
-  const x = new Date(d + 'T00:00:00Z');
-  x.setUTCDate(x.getUTCDate() + n);
-  return x.toISOString().slice(0, 10);
-};
-function dayTitle(date: string, today: string) {
-  if (date === today) return `Hoy · ${fmt(date)}`;
-  if (date === addDay(today, 1)) return `Mañana · ${fmt(date)}`;
-  const t = new Date(date + 'T00:00:00').toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
-  return t.charAt(0).toUpperCase() + t.slice(1);
-}
 
 export default function Calendario() {
   const router = useRouter();

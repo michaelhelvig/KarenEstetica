@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/supabase';
-import { isAdmin } from '@/lib/adminAuth';
+import { denied } from '@/lib/guard';
 import { isUuid } from '@/lib/pets';
 import { isPhoto, removePhotosLater, setProfilePath, uploadPhoto } from '@/lib/petPhotos';
 
@@ -13,7 +13,7 @@ const current = async (id: string) =>
 
 /** PUT (cuerpo: JPEG ya achicado por el navegador) -> guarda o reemplaza la foto */
 export async function PUT(req: Request, { params }: Ctx) {
-  if (!(await isAdmin())) return bad('No autorizado', 401);
+  const no = await denied(); if (no) return no;
   const { id } = await params;
   const pet = await current(id);
   if (!pet) return bad('No encontramos esa ficha.', 404);
@@ -29,7 +29,7 @@ export async function PUT(req: Request, { params }: Ctx) {
 }
 
 export async function DELETE(_: Request, { params }: Ctx) {
-  if (!(await isAdmin())) return bad('No autorizado', 401);
+  const no = await denied(); if (no) return no;
   const { id } = await params;
   const pet = await current(id);
   if (!pet) return bad('No encontramos esa ficha.', 404);

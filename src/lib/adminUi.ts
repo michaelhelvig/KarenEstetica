@@ -1,4 +1,6 @@
 // Utilidades compartidas por las pantallas del panel (código de navegador).
+import { addDays } from './dates';
+
 export const input = 'rounded-xl border-2 border-ink/10 bg-white px-3 py-2 text-base focus:border-rose focus:outline-none';
 export const label = 'mb-1 block text-sm font-semibold';
 export const btnPrimary = 'rounded-xl bg-rose px-4 py-2.5 font-semibold text-white transition hover:bg-rose-dark disabled:opacity-50';
@@ -6,6 +8,13 @@ export const btnGhost = 'rounded-xl border-2 border-ink/15 px-4 py-2 font-semibo
 
 export const fmt = (d: string) => d.split('-').reverse().join('/');
 export const todayAR = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' }).format(new Date());
+/** "Hoy · 28/12/2026", "Mañana · …" o "Martes, 5 de enero" */
+export function dayTitle(date: string, today: string) {
+  if (date === today) return `Hoy · ${fmt(date)}`;
+  if (date === addDays(today, 1)) return `Mañana · ${fmt(date)}`;
+  const t = new Date(date + 'T00:00:00').toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
 export const money = (n: number) => `$${Number(n).toLocaleString('es-AR', { maximumFractionDigits: 2 })}`;
 
 /** "15.000" / "$ 15.000,50" -> "15000" (pesos enteros). */
@@ -40,6 +49,7 @@ export const petUrl = (id: string) => `${PETS_URL}/${id}`;
 export const summaryUrl = (month: string) => `/api/admin/summary?month=${month}`;
 
 export const UNAUTHORIZED = 'admin-unauthorized';
+export const PAYMENT_REQUIRED = 'admin-payment-required';
 
 /** fetch para el panel: nunca lanza error. Si la sesión venció, avisa para que se muestre el login. */
 export async function api<T = unknown>(url: string, method = 'GET', body?: object | Blob | FormData): Promise<{ data: T; error: null } | { data: null; error: string }> {
@@ -48,6 +58,7 @@ export async function api<T = unknown>(url: string, method = 'GET', body?: objec
       ? { method, headers: { 'Content-Type': body.type }, body }
       : { method, ...(body && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) });
     if (r.status === 401) window.dispatchEvent(new Event(UNAUTHORIZED));
+    if (r.status === 402) window.dispatchEvent(new Event(PAYMENT_REQUIRED)); // abono vencido
     const d = await r.json().catch(() => null);
     if (!r.ok) return { data: null, error: d?.error ?? 'Algo salió mal. Probá de nuevo.' };
     if (method === 'GET') cache.set(url, d);

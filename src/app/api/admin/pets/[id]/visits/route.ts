@@ -1,7 +1,7 @@
 import { randomUUID } from 'crypto';
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/supabase';
-import { isAdmin } from '@/lib/adminAuth';
+import { denied } from '@/lib/guard';
 import { nowAR } from '@/lib/dates';
 import { cropOf, isPhoto, profileFromVisit, removePhotos, removePhotosLater, setProfilePath, uploadPhoto, visitFiles } from '@/lib/petPhotos';
 import { isRealDate, isUuid, toAmount } from '@/lib/pets';
@@ -17,7 +17,7 @@ const readFile = async (f: FormDataEntryValue | null | undefined) => (f instance
  * photo: la foto completa, se ve al tocarla. profile: la misma ya encuadrada, para el historial y la foto de perfil.
  */
 export async function POST(req: Request, { params }: Ctx) {
-  if (!(await isAdmin())) return bad('No autorizado', 401);
+  const no = await denied(); if (no) return no;
   const { id } = await params;
   const f = await req.formData().catch(() => null);
   const date = f?.get('date');
@@ -69,7 +69,7 @@ export async function POST(req: Request, { params }: Ctx) {
  * Si era la última con foto, la de perfil pasa a ser la de la visita anterior; si no queda ninguna, se quita.
  */
 export async function DELETE(req: Request, { params }: Ctx) {
-  if (!(await isAdmin())) return bad('No autorizado', 401);
+  const no = await denied(); if (no) return no;
   const { id } = await params;
   const b = await req.json().catch(() => null);
   if (!isUuid(id) || !isUuid(b?.visitId)) return bad('Visita inválida.');

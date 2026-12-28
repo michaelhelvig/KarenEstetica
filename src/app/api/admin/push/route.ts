@@ -1,14 +1,13 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/supabase';
-import { isAdmin } from '@/lib/adminAuth';
+import { denied } from '@/lib/guard';
 import { sendPush } from '@/lib/push';
 
 export const dynamic = 'force-dynamic';
-const deny = () => NextResponse.json({ error: 'No autorizado' }, { status: 401 });
 
 /** POST { subscription } -> registra este dispositivo | POST { test: true } -> envía una notificación de prueba */
 export async function POST(req: Request) {
-  if (!(await isAdmin())) return deny();
+  const no = await denied(); if (no) return no;
   const b = await req.json().catch(() => ({}));
 
   if (b.test) {
@@ -33,7 +32,7 @@ export async function POST(req: Request) {
 
 /** DELETE { endpoint } -> da de baja este dispositivo */
 export async function DELETE(req: Request) {
-  if (!(await isAdmin())) return deny();
+  const no = await denied(); if (no) return no;
   const { endpoint } = (await req.json().catch(() => ({}))) as { endpoint?: string };
   if (typeof endpoint === 'string') await db().from('push_subscriptions').delete().eq('endpoint', endpoint);
   return NextResponse.json({ ok: true });

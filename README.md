@@ -2,17 +2,17 @@
 
 Next.js 16 (App Router) + Tailwind + Supabase (base, fotos y login). Deploy en Vercel: https://karenesteticacanina.vercel.app
 
-Es un sistema privado: no hay página pública. `/` lleva a `/admin` y, sin sesión, a `/admin/login`.
+Es un sistema privado: lo único público es `/pago`, adonde vuelve Galiopay, y no muestra datos. `/` lleva a `/admin` y, sin sesión, a `/admin/login`.
 
 ## Puesta en marcha
-1. **Base**: en Supabase > SQL Editor ejecutar en orden `sql/schema.sql`, `sql/fichas.sql`, `sql/resumen.sql` y `sql/turnos_fichas.sql`.
+1. **Base**: en Supabase > SQL Editor ejecutar en orden `sql/schema.sql`, `sql/fichas.sql`, `sql/resumen.sql`, `sql/turnos_fichas.sql` y `sql/abono.sql`.
 2. **Variables**: `cp .env.example .env.local` y completarlas. En Vercel, las mismas en Settings > Environment Variables.
 3. `npm install` y `npm run dev` → http://localhost:3000
 4. **Cuenta**: con el email ya puesto en `ADMIN_EMAILS`, entrar y tocar *Crear cuenta*.
 
 ## Login
 - Entra quien tenga usuario en Supabase Auth **y** su email en `ADMIN_EMAILS`. Sin esa variable no entra nadie.
-- `src/proxy.ts` protege las pantallas y renueva la sesión. Cada ruta de `/api/admin` comprueba `isAdmin()` por su cuenta.
+- `src/proxy.ts` protege las pantallas y renueva la sesión. Cada ruta de `/api/admin` empieza con `denied()` (`src/lib/guard.ts`): 401 sin sesión, 402 con el abono vencido.
 - *Crear cuenta* sólo funciona con emails de `ADMIN_EMAILS` que no tengan cuenta. No se manda mail de verificación, así que
   conviene autorizar el email justo antes de que la persona se registre.
 - Si se olvidan la clave: borrar el usuario en Supabase > Authentication > Users y volver a crear la cuenta desde el login. No se pierde nada: los turnos y las fichas no dependen del usuario.
@@ -23,6 +23,20 @@ Es un sistema privado: no hay página pública. `/` lleva a `/admin` y, sin sesi
 - **Fichas** (`/admin/fichas`): datos, foto, comportamiento (+++, -++, +--, ---) y visitas con foto. La foto de la última visita pasa a ser la de perfil.
 - **Resumen** (`/admin/resumen`): lo que facturó cada una por día y el total del mes. El equipo está en la tabla `workers`.
 - Para sumar otra: agregarla en `SECTIONS` (`src/components/admin/AdminShell.tsx`) y crear su carpeta en `src/app/admin`.
+
+## Abono mensual (Galiopay)
+Avisa desde 5 días antes, y pasados los días de gracia bloquea el panel hasta que se pague: sólo quedan a la vista los próximos turnos, sin poder editar. La lógica está en `src/lib/subscription.ts`.
+- **Variables**: `GALIOPAY_API_KEY` y `GALIOPAY_CLIENT_ID`. Con `GALIOPAY_SANDBOX=true` los pagos son de prueba: nunca dejarla en producción.
+- **Encender o apagar**: `subscription.active`. Apagado (o sin las claves) no avisa ni bloquea.
+- **Precio, comisiones, primer vencimiento y días de gracia**: también en la tabla `subscription`. Los cambios pueden tardar un minuto.
+- **Meses sin pagar**: se cobran de a uno, empezando por el más viejo.
+- **Marcar un mes como pago a mano** (transferencia directa, o para perdonarlo):
+  ```sql
+  insert into subscription_payments (period, paid_at) values ('2027-01', now())
+  on conflict (period) do update set paid_at = now();
+  ```
+- Galiopay avisa en `/api/galiopay`. Si el aviso no llega, el pago se detecta al abrir el panel.
+- Si la base falla al consultar el abono, no se bloquea.
 
 ## Fotos y velocidad
 - Las fotos se comprimen en el navegador (`src/lib/image.ts`): hasta 170 KB la completa y 60 KB la encuadrada.

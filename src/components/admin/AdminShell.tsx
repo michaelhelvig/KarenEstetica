@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import Icon, { type IconName } from '@/components/Icon';
 import InstallButton from '@/components/InstallButton';
+import { SubscriptionBlocked, SubscriptionNotice, useSubscription } from '@/components/admin/Subscription';
 import { api, btnPrimary, PETS_URL, preload, summaryUrl, todayAR, UNAUTHORIZED } from '@/lib/adminUi';
 
 // Para sumar una sección nueva al panel: agregarla acá y crear su carpeta en src/app/admin.
@@ -14,6 +15,7 @@ const SECTIONS: { href: string; icon: IconName; label: string }[] = [
 ];
 
 const toLogin = () => window.location.replace('/admin/login');
+const logout = async () => { await api('/api/admin/login', 'DELETE'); toLogin(); };
 
 /** Marco del panel: side-bar (menú desplegable en el celular) y la sección elegida. */
 export default function AdminShell({ children }: { children: React.ReactNode }) {
@@ -28,6 +30,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   useEffect(() => { setOpen(false); }, [path]);
   // Con la pantalla ya abierta, se traen las otras secciones para que entrar en ellas sea inmediato.
   const onLogin = path === '/admin/login';
+  const { sub, refresh } = useSubscription(!onLogin);
   useEffect(() => {
     if (onLogin) return;
     const t = setTimeout(() => ['/api/admin', PETS_URL, summaryUrl(todayAR().slice(0, 7))].forEach(preload), 1000);
@@ -41,6 +44,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   }, [open]);
 
   if (onLogin) return children;
+  if (sub?.status === 'blocked') return <SubscriptionBlocked sub={sub} refresh={refresh} onLogout={logout} />;
 
   return (
     <div className="lg:pl-72">
@@ -66,11 +70,14 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
         </nav>
         <div className="mt-auto space-y-4">
           <InstallButton label="Instalar app de turnos" className={btnPrimary} />
-          <button type="button" onClick={async () => { await api('/api/admin/login', 'DELETE'); toLogin(); }} className="px-1 py-2 text-sm underline">Salir</button>
+          <button type="button" onClick={logout} className="px-1 py-2 text-sm underline">Salir</button>
         </div>
       </aside>
 
-      <main className="mx-auto max-w-4xl p-5 pb-[calc(2.5rem+env(safe-area-inset-bottom))] sm:p-8">{children}</main>
+      <main className="mx-auto max-w-4xl p-5 pb-[calc(2.5rem+env(safe-area-inset-bottom))] sm:p-8">
+        {(sub?.status === 'soon' || sub?.status === 'grace') && <SubscriptionNotice sub={sub} refresh={refresh} />}
+        {children}
+      </main>
     </div>
   );
 }

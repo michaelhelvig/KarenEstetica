@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/supabase';
-import { isAdmin } from '@/lib/adminAuth';
+import { denied } from '@/lib/guard';
 import { APPT_FIELDS, expireStale, loadConfig } from '@/lib/availability';
 import { isTime, nowAR } from '@/lib/dates';
 import { isRealDate, isUuid, toAmount } from '@/lib/pets';
@@ -10,7 +10,7 @@ const bad = (error: string, status = 400) => NextResponse.json({ error }, { stat
 
 /** POST /api/admin/appointments -> turno agendado a mano por la dueña. Queda confirmado, con o sin seña. */
 export async function POST(req: Request) {
-  if (!(await isAdmin())) return bad('No autorizado', 401);
+  const no = await denied(); if (no) return no;
   const b = await req.json().catch(() => null);
   const petName = String(b?.petName ?? '').trim().slice(0, 60);
   const ownerName = String(b?.ownerName ?? '').trim().slice(0, 80);

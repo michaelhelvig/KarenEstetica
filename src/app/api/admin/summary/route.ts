@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/supabase';
-import { isAdmin } from '@/lib/adminAuth';
+import { denied } from '@/lib/guard';
 import { weekSchedule } from '@/lib/availability';
 import { addDays, nowAR } from '@/lib/dates';
 import { isRealDate, toAmount } from '@/lib/pets';
@@ -10,7 +10,7 @@ const bad = (error: string, status = 400) => NextResponse.json({ error }, { stat
 
 /** GET ?month=YYYY-MM -> lo facturado ese mes, y el anterior para comparar */
 export async function GET(req: Request) {
-  if (!(await isAdmin())) return bad('No autorizado', 401);
+  const no = await denied(); if (no) return no;
   const month = new URL(req.url).searchParams.get('month') ?? '';
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return bad('Mes inválido');
   const from = `${month}-01`;
@@ -33,7 +33,7 @@ export async function GET(req: Request) {
 
 /** PUT { day, amounts: { [workerId]: monto | null } } -> guarda un día (null o 0 = no facturó, no se guarda) */
 export async function PUT(req: Request) {
-  if (!(await isAdmin())) return bad('No autorizado', 401);
+  const no = await denied(); if (no) return no;
   const b = await req.json().catch(() => null);
   if (!isRealDate(b?.day) || b.day > nowAR().date) return bad('Elegí una fecha de hoy o anterior.');
   const list = Object.entries((b.amounts ?? {}) as Record<string, unknown>).map(([id, v]) => ({ id: Number(id), v }));

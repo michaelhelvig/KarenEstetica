@@ -1,12 +1,11 @@
 import { after, NextResponse } from 'next/server';
 import { db } from '@/lib/supabase';
-import { isAdmin } from '@/lib/adminAuth';
+import { denied } from '@/lib/guard';
 import { addDays, isDate, nowAR } from '@/lib/dates';
 import { isRealDate, isUuid, toAmount } from '@/lib/pets';
 import { APPT_FIELDS as FIELDS, expireStale, weekSchedule } from '@/lib/availability';
 
 export const dynamic = 'force-dynamic';
-const deny = () => NextResponse.json({ error: 'No autorizado' }, { status: 401 });
 
 /**
  * GET                -> turnos de hoy en adelante, visitas de hoy, días cerrados, horarios, servicios y `firstDate` (el turno más viejo)
@@ -14,8 +13,9 @@ const deny = () => NextResponse.json({ error: 'No autorizado' }, { status: 401 }
  * GET ?month=YYYY-MM -> historial: turnos ya pasados de ese mes, y las visitas cargadas en las fichas
  */
 export async function GET(req: Request) {
-  if (!(await isAdmin())) return deny();
   const params = new URL(req.url).searchParams;
+  // Con el abono vencido se siguen viendo los próximos turnos (ReadOnlyAgenda), pero no el historial.
+  const no = await denied(!params.has('day') && !params.has('month')); if (no) return no;
   if (params.has('day')) return ofDay(params.get('day'));
   const month = params.get('month');
   if (month !== null) return history(month);
@@ -72,7 +72,7 @@ async function history(month: string) {
 }
 
 export async function POST(req: Request) {
-  if (!(await isAdmin())) return deny();
+  const no = await denied(); if (no) return no;
   const b = await req.json().catch(() => ({}));
   let error: unknown = null;
   if (b.action === 'cancel' && typeof b.id === 'string') {

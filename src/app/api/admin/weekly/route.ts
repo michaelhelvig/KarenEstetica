@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/supabase';
-import { isAdmin } from '@/lib/adminAuth';
+import { denied } from '@/lib/guard';
 import { expireStale, getSlots, loadConfig } from '@/lib/availability';
 import { addDays, nowAR, weekdayOf } from '@/lib/dates';
 
@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic';
  * con cada horario marcado como libre u ocupado. Sólo para la dueña (sesión de admin).
  */
 export async function GET(req: Request) {
-  if (!(await isAdmin())) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
+  const no = await denied(); if (no) return no;
   try {
     const week = new URL(req.url).searchParams.get('week') === 'this' ? 'this' : 'next';
     const today = nowAR().date;

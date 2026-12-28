@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/supabase';
-import { isAdmin } from '@/lib/adminAuth';
+import { denied } from '@/lib/guard';
 import { parsePet } from '@/lib/pets';
 
 export const dynamic = 'force-dynamic';
@@ -8,7 +8,7 @@ const bad = (error: string, status = 400) => NextResponse.json({ error }, { stat
 
 /** GET -> todas las fichas (resumen para la grilla) */
 export async function GET() {
-  if (!(await isAdmin())) return bad('No autorizado', 401);
+  const no = await denied(); if (no) return no;
   const { data, error } = await db().from('pets').select('id,name,owner_name,phone,photo_path').order('name');
   if (error) {
     console.error('[pets] ¿ejecutaste sql/fichas.sql?', error);
@@ -19,7 +19,7 @@ export async function GET() {
 
 /** POST -> crea una ficha (la foto se sube aparte, en /photo) */
 export async function POST(req: Request) {
-  if (!(await isAdmin())) return bad('No autorizado', 401);
+  const no = await denied(); if (no) return no;
   const p = parsePet(await req.json().catch(() => null));
   if ('error' in p) return bad(p.error);
   const { data, error } = await db().from('pets').insert(p.fields).select('id').single();

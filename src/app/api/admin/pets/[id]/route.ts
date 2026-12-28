@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/supabase';
-import { isAdmin } from '@/lib/adminAuth';
+import { denied } from '@/lib/guard';
 import { isUuid, parsePet } from '@/lib/pets';
 import { removePhotosLater, visitFiles } from '@/lib/petPhotos';
 
@@ -11,7 +11,7 @@ const fail = (e: unknown, msg: string) => { console.error('[pets]', e); return b
 
 /** GET -> ficha completa con sus visitas, de la más nueva a la más vieja */
 export async function GET(_: Request, { params }: Ctx) {
-  if (!(await isAdmin())) return bad('No autorizado', 401);
+  const no = await denied(); if (no) return no;
   const { id } = await params;
   if (!isUuid(id)) return bad('No encontramos esa ficha.', 404);
   const [pet, visits] = await Promise.all([
@@ -25,7 +25,7 @@ export async function GET(_: Request, { params }: Ctx) {
 }
 
 export async function PATCH(req: Request, { params }: Ctx) {
-  if (!(await isAdmin())) return bad('No autorizado', 401);
+  const no = await denied(); if (no) return no;
   const { id } = await params;
   const p = parsePet(await req.json().catch(() => null));
   if ('error' in p) return bad(p.error);
@@ -37,7 +37,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
 
 /** DELETE -> borra la ficha, sus visitas (en cascada) y todas sus fotos */
 export async function DELETE(_: Request, { params }: Ctx) {
-  if (!(await isAdmin())) return bad('No autorizado', 401);
+  const no = await denied(); if (no) return no;
   const { id } = await params;
   if (!isUuid(id)) return bad('No encontramos esa ficha.', 404);
   const visits = await db().from('pet_visits').select('photo_path').eq('pet_id', id).not('photo_path', 'is', null);

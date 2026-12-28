@@ -193,7 +193,7 @@ export default function Calendario() {
                 <div className="flex flex-wrap items-center gap-2">
                 {(petId || pets) && (
                   <button type="button" onPointerDown={() => petId && preload(petUrl(petId))} onClick={() => (petId ? router.push(`/admin/fichas/${petId}`) : setLinking(a))}
-                    className="inline-flex items-center gap-1.5 rounded-lg border-2 border-transparent bg-rose-soft px-3 py-1.5 text-sm font-semibold transition hover:bg-rose/30"><Icon name="dog" className="h-4 w-4" />{petId ? 'Ver ficha' : 'Buscar ficha'}</button>
+                    className="inline-flex items-center gap-1.5 rounded-lg border-2 border-transparent bg-rose-soft px-3 py-1.5 text-sm font-semibold transition hover:bg-rose/30"><Icon name="paw" className="h-4 w-4" />{petId ? 'Ver ficha' : 'Buscar ficha'}</button>
                 )}
                 {a.appt_date >= today && <button onClick={async () => { if (await ask({ title: `¿Cancelar el turno de ${a.pet_name}?`, text: `Es el ${fmt(a.appt_date)} a las ${a.appt_time.slice(0, 5)}.`, yes: 'Sí, cancelar' })) cancel(a); }}
                   className="rounded-lg border-2 border-red-300 px-3 py-1.5 text-sm font-semibold text-red-700">Cancelar</button>}

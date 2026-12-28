@@ -28,7 +28,7 @@ export default function DayAppointments({ day, onOpenCalendar }: { day: string; 
   return (
     <details className="group rounded-2xl bg-blush">
       <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-4 font-semibold [&::-webkit-details-marker]:hidden">
-        <Icon name="dog" className="h-5 w-5 text-rose-dark" />Ver {list.length === 1 ? 'el turno' : `los ${list.length} turnos`} de este día
+        <Icon name="paw" className="h-5 w-5 text-rose-dark" />Ver {list.length === 1 ? 'el turno' : `los ${list.length} turnos`} de este día
         <Icon name="down" className="ml-auto h-5 w-5 text-ink/60 transition-transform group-open:rotate-180" />
       </summary>
       <div className="px-4 pb-4">

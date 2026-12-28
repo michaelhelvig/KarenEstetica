@@ -1,4 +1,5 @@
 'use client';
+import Icon from '@/components/Icon';
 import { MESES, monthName, shiftMonth, todayAR } from '@/lib/adminUi';
 
 const DIAS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
@@ -22,16 +23,16 @@ export default function MonthCalendar({ ym, onYm, value, onSelect, info, off, ma
   const offset = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7; // semana desde el lunes
   const total = new Date(Date.UTC(y, m, 0)).getUTCDate();
 
-  const arrow = `rounded-full bg-blush text-lg disabled:opacity-30 ${compact ? 'h-9 w-9' : 'h-10 w-10'}`;
+  const arrow = `grid place-items-center rounded-full bg-blush disabled:opacity-30 ${compact ? 'h-9 w-9' : 'h-10 w-10'}`;
 
   return (
     <div>
       <div className={`flex items-center ${compact ? 'mb-1' : 'mb-3'}  justify-between`}>
         <button type="button" onClick={() => onYm(shiftMonth(ym, -1))} disabled={!!firstMonth && ym <= firstMonth} aria-label="Mes anterior"
-          className={arrow}>‹</button>
+          className={arrow}><Icon name="left" /></button>
         <h2 className={`font-display font-semibold ${compact ? 'text-base' : 'text-xl'}`}>{monthName(ym)}</h2>
         <button type="button" onClick={() => onYm(shiftMonth(ym, 1))} disabled={!!max && ym >= max.slice(0, 7)} aria-label="Mes siguiente"
-          className={arrow}>›</button>
+          className={arrow}><Icon name="right" /></button>
       </div>
 
       <div className={`grid grid-cols-7 text-center text-sm ${compact ? 'gap-1' : 'gap-1.5'}`}>

@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import Icon from '@/components/Icon';
 import { api, btnGhost, btnPrimary, digits, input, label, thousands, todayAR } from '@/lib/adminUi';
 import { compressFull } from '@/lib/image';
 import type { Visit } from '@/lib/pets';
@@ -63,7 +64,7 @@ export default function VisitForm({ url, onSaved }: { url: string; onSaved: (r: 
           <div className="flex items-center gap-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {preview && <img src={preview} alt="Foto elegida" className="h-20 w-20 rounded-xl object-cover" />}
-            <button type="button" onClick={() => file.current?.click()} className={btnGhost}>📷 {photo ? 'Cambiar foto' : 'Agregar foto'}</button>
+            <button type="button" onClick={() => file.current?.click()} className={`${btnGhost} inline-flex items-center gap-2`}><Icon name="camera" />{photo ? 'Cambiar foto' : 'Agregar foto'}</button>
             {photo && <button type="button" onClick={() => setPhoto(null)} className="py-1 text-sm underline">Quitar</button>}
           </div>
           {photo && <p className="mt-2 text-sm text-ink/70">También va a ser la foto de perfil, si es la visita más reciente.</p>}

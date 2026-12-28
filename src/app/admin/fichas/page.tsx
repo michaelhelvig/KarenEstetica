@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import Icon from '@/components/Icon';
 import Link from 'next/link';
 import { api, btnPrimary, input, peek, petUrl, PETS_URL, preload } from '@/lib/adminUi';
 import { norm, photoUrl, type PetSummary } from '@/lib/pets';
@@ -39,7 +40,7 @@ export default function Fichas() {
               <Link href={`/admin/fichas/${p.id}`} onPointerDown={() => preload(petUrl(p.id))} className="block overflow-hidden rounded-2xl bg-white shadow-sm transition hover:shadow-md">
                 <span className="grid aspect-square place-items-center bg-rose-soft text-6xl">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  {src ? <img src={src} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span aria-hidden>🐶</span>}
+                  {src ? <img src={src} alt="" loading="lazy" className="h-full w-full object-cover" /> : <Icon name="dog" className="h-1/2 w-1/2 text-rose/70" />}
                 </span>
                 <span className="block px-3 py-2.5">
                   <span className="block truncate font-display text-lg font-semibold leading-tight">{p.name}</span>

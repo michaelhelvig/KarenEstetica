@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import Icon from '@/components/Icon';
 
 const KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? '';
 type State = 'loading' | 'insecure' | 'nokey' | 'unsupported' | 'ios-install' | 'denied' | 'off' | 'on';
@@ -101,9 +102,9 @@ export default function PushToggle() {
   return (
     <details className="group rounded-xl bg-white shadow-sm">
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 whitespace-nowrap px-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
-        <span aria-hidden>🔔</span>Notificaciones
+        <Icon name="bell" className="h-4 w-4" />Notificaciones
         <span className={`ml-auto rounded-full px-2 py-0.5 text-xs ${tone}`}>{status}</span>
-        <span aria-hidden className="text-ink/50 transition-transform group-open:rotate-180">▾</span>
+        <Icon name="down" className="h-4 w-4 text-ink/50 transition-transform group-open:rotate-180" />
       </summary>
       <div className="space-y-2 px-3 pb-3">
       {state === 'insecure' && <p className={note}>Las notificaciones solo funcionan si la página se abre por <b>https://</b> (Deploy ya hecho). Estás entrando por una dirección <b>http://</b>, que el celular no considera segura. Abrí el sitio por https y, en iPhone, volvé a agregar la app a inicio desde esa dirección.</p>}
@@ -119,12 +120,12 @@ export default function PushToggle() {
       {state === 'off' && (
         <div className="space-y-2">
           <p className={note}>Recibí un aviso en este dispositivo cada vez que entre un turno nuevo.</p>
-          <button onClick={enable} disabled={busy} className={`${btn} bg-rose text-white hover:bg-rose-dark`}>🔔 Activar notificaciones</button>
+          <button onClick={enable} disabled={busy} className={`${btn} inline-flex items-center gap-2 bg-rose text-white hover:bg-rose-dark`}><Icon name="bell" />Activar notificaciones</button>
         </div>
       )}
       {state === 'on' && (
         <div className="space-y-2">
-          <p className="text-sm font-semibold text-green-700">✓ Notificaciones activadas en este dispositivo</p>
+          <p className="text-sm font-semibold text-green-700">Notificaciones activadas en este dispositivo</p>
           <div className="flex gap-2">
             <button onClick={test} disabled={busy} className={`${btn} bg-rose text-white hover:bg-rose-dark`}>Enviar prueba</button>
             <button onClick={disable} disabled={busy} className={`${btn} border-2 border-ink/15`}>Desactivar</button>

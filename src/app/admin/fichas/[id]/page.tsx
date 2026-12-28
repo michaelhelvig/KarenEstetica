@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
+import Icon from '@/components/Icon';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import Behavior from '@/components/admin/Behavior';
@@ -38,7 +39,7 @@ export default function Ficha() {
   }
 
   const alertBox = error && <p role="alert" className="rounded-lg bg-red-100 px-3 py-2 text-sm text-red-800">{error}</p>;
-  const back = <Link href="/admin/fichas" className="inline-block py-1 text-sm underline">‹ Todas las fichas</Link>;
+  const back = <Link href="/admin/fichas" className="inline-flex items-center gap-1 py-1 text-sm underline"><Icon name="left" className="h-4 w-4" />Todas las fichas</Link>;
   if (!d) return <div className="space-y-4">{back}{alertBox || <p className="text-ink/60">Cargando ficha…</p>}</div>;
 
   const { pet, visits } = d;
@@ -94,7 +95,7 @@ export default function Ficha() {
       <section className="overflow-hidden rounded-3xl bg-white shadow-sm sm:flex">
         <div className="grid aspect-square place-items-center bg-rose-soft text-8xl sm:w-72 sm:shrink-0 sm:self-start">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          {photo ? <img src={photo} alt={`Foto de ${pet.name}`} className="h-full w-full object-cover" /> : <span aria-hidden>🐶</span>}
+          {photo ? <img src={photo} alt={`Foto de ${pet.name}`} className="h-full w-full object-cover" /> : <Icon name="dog" className="h-1/2 w-1/2 text-rose/70" />}
         </div>
         <div className="min-w-0 flex-1 space-y-4 p-5 sm:p-6">
           <h1 className="break-words font-display text-3xl font-extrabold leading-tight">{pet.name}</h1>
@@ -129,7 +130,7 @@ export default function Ficha() {
                     <span><span className="text-sm text-ink/70">Fecha de visita:</span> {fmt(v.visit_date)}</span>
                     <span><span className="text-sm text-ink/70">Valor cobrado:</span> <b className="font-semibold">{money(v.amount)}</b></span>
                   </div>
-                <button type="button" disabled={busy} onClick={() => removeVisit(v)} aria-label={`Borrar visita del ${fmt(v.visit_date)}`} className="h-10 w-10 rounded-xl text-ink/60 hover:bg-white hover:text-red-700">✕</button>
+                <button type="button" disabled={busy} onClick={() => removeVisit(v)} aria-label={`Borrar visita del ${fmt(v.visit_date)}`} className="grid h-10 w-10 place-items-center rounded-xl text-ink/60 hover:bg-white hover:text-red-700"><Icon name="close" /></button>
                 </div>
                 {v.service && <p className="mt-1 whitespace-pre-line break-words border-t border-rose/20 pb-1 pr-2 pt-2 text-sm"><span className="text-ink/70">Servicio realizado:</span> {v.service}</p>}
                 {v.photo_path && (

@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Icon from '@/components/Icon';
 import { useRouter } from 'next/navigation';
 import DateField from '@/components/admin/DateField';
 import DepositDialog from '@/components/admin/DepositDialog';
@@ -187,12 +188,12 @@ export default function Calendario() {
                       )}
                     </p>
                   )}
-                  {petId && visited.has(`${petId}|${a.appt_date}`) && <p className="mt-1 w-fit rounded-full bg-green-100 px-2.5 py-0.5 text-sm font-semibold text-green-800">Visita cargada ✅</p>}
+                  {petId && visited.has(`${petId}|${a.appt_date}`) && <p className="mt-1 flex w-fit items-center gap-1.5 rounded-full bg-green-100 px-2.5 py-0.5 text-sm font-semibold text-green-800">Visita cargada<Icon name="done" className="h-4 w-4" /></p>}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                 {(petId || pets) && (
                   <button type="button" onPointerDown={() => petId && preload(petUrl(petId))} onClick={() => (petId ? router.push(`/admin/fichas/${petId}`) : setLinking(a))}
-                    className="rounded-lg border-2 border-transparent bg-rose-soft px-3 py-1.5 text-sm font-semibold transition hover:bg-rose/30">🐶 {petId ? 'Ver ficha' : 'Buscar ficha'}</button>
+                    className="inline-flex items-center gap-1.5 rounded-lg border-2 border-transparent bg-rose-soft px-3 py-1.5 text-sm font-semibold transition hover:bg-rose/30"><Icon name="dog" className="h-4 w-4" />{petId ? 'Ver ficha' : 'Buscar ficha'}</button>
                 )}
                 {a.appt_date >= today && <button onClick={async () => { if (await ask({ title: `¿Cancelar el turno de ${a.pet_name}?`, text: `Es el ${fmt(a.appt_date)} a las ${a.appt_time.slice(0, 5)}.`, yes: 'Sí, cancelar' })) cancel(a); }}
                   className="rounded-lg border-2 border-red-300 px-3 py-1.5 text-sm font-semibold text-red-700">Cancelar</button>}
@@ -213,7 +214,7 @@ export default function Calendario() {
         <div className="flex flex-wrap gap-2">
           {blocked.map((b) => (
             <button key={b.day} onClick={() => reopen(b.day)} title="Tocar para reabrir"
-              className="rounded-full bg-ink/10 px-3 py-1 text-sm font-semibold text-ink/70">{fmt(b.day)} ✕</button>
+              className="inline-flex items-center gap-1.5 rounded-full bg-ink/10 px-3 py-1 text-sm font-semibold text-ink/70">{fmt(b.day)}<Icon name="close" className="h-4 w-4" /></button>
           ))}
         </div>
       </section>

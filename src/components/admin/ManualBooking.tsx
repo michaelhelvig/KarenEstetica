@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import Icon from '@/components/Icon';
 import { api, btnGhost, btnPrimary, digits, fmt, input, label, thousands, todayAR } from '@/lib/adminUi';
 import DateField from './DateField';
 import type { DayInfo } from './MonthCalendar';
@@ -66,7 +67,7 @@ export default function ManualBooking({ initialDate, services, schedule, byDate,
       <form onSubmit={save} className="space-y-5">
         <div className="flex items-center justify-between">
           <h2 id="mb-title" className="font-display text-2xl font-semibold">Agendar turno</h2>
-          <button type="button" onClick={() => dialog.current?.close()} aria-label="Cerrar" className="h-11 w-11 rounded-xl text-xl">✕</button>
+          <button type="button" onClick={() => dialog.current?.close()} aria-label="Cerrar" className="grid h-11 w-11 place-items-center rounded-xl"><Icon name="close" className="h-6 w-6" /></button>
         </div>
 
         <div>

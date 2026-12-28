@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import Icon from '@/components/Icon';
 import { drawStatusImage, type StatusDay } from '@/lib/statusImage';
 
 const seg = 'rounded-xl px-4 py-2.5 text-sm font-semibold transition';
@@ -91,12 +92,12 @@ export default function StatusImageMaker() {
   return (
     <section className="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-rose/20 sm:p-6">
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full items-center gap-3 text-left">
-        <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-rose-soft text-xl">📸</span>
+        <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-rose-soft text-rose-dark"><Icon name="image" className="h-6 w-6" /></span>
         <span className="min-w-0 flex-1">
           <span className="block font-display text-lg font-semibold leading-tight">Actualización de turnos en estados</span>
           <span className="block text-sm text-ink/60">{open ? 'Tocá para cerrar' : 'Tocá para generar la imagen'}</span>
         </span>
-        <span aria-hidden className="text-ink/50">{open ? '▲' : '▼'}</span>
+        <Icon name="down" className={`h-5 w-5 text-ink/50 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
 
       {open && (
@@ -106,7 +107,7 @@ export default function StatusImageMaker() {
           <div className="flex flex-wrap items-center gap-2">
             <button onClick={() => setWeek('this')} className={`${seg} ${week === 'this' ? 'bg-rose text-white' : 'bg-blush'}`}>Esta semana</button>
             <button onClick={() => setWeek('next')} className={`${seg} ${week === 'next' ? 'bg-rose text-white' : 'bg-blush'}`}>Próxima semana</button>
-            <button onClick={() => setReload((n) => n + 1)} className={`${seg} border-2 border-ink/15`}>↻ Actualizar</button>
+            <button onClick={() => setReload((n) => n + 1)} className={`${seg} inline-flex items-center gap-2 border-2 border-ink/15`}><Icon name="refresh" className="h-4 w-4" />Actualizar</button>
           </div>
           <label className="flex items-start gap-2 text-sm">
             <input type="checkbox" checked={strike} onChange={(e) => setStrike(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-rose" />
@@ -129,7 +130,7 @@ export default function StatusImageMaker() {
                 <>
                   <div className="flex flex-wrap gap-2">
                     {canShare && <button onClick={share} className={`${seg} bg-rose text-white hover:bg-rose-dark`}>Compartir / guardar</button>}
-                    {!ios && <button onClick={download} className={canShare ? `${seg} border-2 border-ink/15` : `${seg} bg-rose text-white hover:bg-rose-dark`}>⬇ Descargar imagen</button>}
+                    {!ios && <button onClick={download} className={`${seg} inline-flex items-center justify-center gap-2 ${canShare ? 'border-2 border-ink/15' : 'bg-rose text-white hover:bg-rose-dark'}`}><Icon name="download" />Descargar imagen</button>}
                   </div>
                   <p className="text-xs text-ink/50">También podés mantener apretada la imagen para guardarla en tu galería.</p>
                 </>

@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import Icon from '@/components/Icon';
 import { api, btnGhost, btnPrimary, digits, input, label, thousands } from '@/lib/adminUi';
 import { BEHAVIORS, photoUrl, SIZES, type Pet } from '@/lib/pets';
 import { behaviorTone, minus } from './Behavior';
@@ -60,7 +61,7 @@ export default function PetForm({ pet, onSaved, onCancel }: { pet?: Pet; onSaved
         <button type="button" onClick={() => file.current?.click()} aria-label={preview ? 'Cambiar foto' : 'Agregar foto'}
           className="grid h-28 w-28 shrink-0 place-items-center overflow-hidden rounded-2xl bg-rose-soft text-4xl">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          {preview ? <img src={preview} alt="" className="h-full w-full object-cover" /> : <span aria-hidden>🐶</span>}
+          {preview ? <img src={preview} alt="" className="h-full w-full object-cover" /> : <Icon name="dog" className="h-14 w-14 text-rose/70" />}
         </button>
         <div className="flex flex-col items-start gap-2">
           <button type="button" onClick={() => file.current?.click()} className={btnGhost}>{preview ? 'Cambiar foto' : 'Agregar foto'}</button>

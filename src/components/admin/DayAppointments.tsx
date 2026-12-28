@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import Icon from '@/components/Icon';
 import { api, money, peek } from '@/lib/adminUi';
 
 type Appt = { id: string; pet_name: string; owner_name: string; service: string | null; appt_time: string; status: string; deposit_amount: number; paid_at: string | null };
@@ -27,8 +28,8 @@ export default function DayAppointments({ day, onOpenCalendar }: { day: string; 
   return (
     <details className="group rounded-2xl bg-blush">
       <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-4 font-semibold [&::-webkit-details-marker]:hidden">
-        <span aria-hidden>🐶</span>Ver {list.length === 1 ? 'el turno' : `los ${list.length} turnos`} de este día
-        <span aria-hidden className="ml-auto text-ink/60 transition-transform group-open:rotate-180">▾</span>
+        <Icon name="dog" className="h-5 w-5 text-rose-dark" />Ver {list.length === 1 ? 'el turno' : `los ${list.length} turnos`} de este día
+        <Icon name="down" className="ml-auto h-5 w-5 text-ink/60 transition-transform group-open:rotate-180" />
       </summary>
       <div className="px-4 pb-4">
         <ul className="divide-y divide-ink/10">

@@ -2,14 +2,15 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import Icon, { type IconName } from '@/components/Icon';
 import InstallButton from '@/components/InstallButton';
 import { api, btnPrimary, PETS_URL, preload, summaryUrl, todayAR, UNAUTHORIZED } from '@/lib/adminUi';
 
 // Para sumar una sección nueva al panel: agregarla acá y crear su carpeta en src/app/admin.
-const SECTIONS = [
-  { href: '/admin', icon: '📅', label: 'Calendario' },
-  { href: '/admin/fichas', icon: '🐶', label: 'Fichas' },
-  { href: '/admin/resumen', icon: '💰', label: 'Resumen' },
+const SECTIONS: { href: string; icon: IconName; label: string }[] = [
+  { href: '/admin', icon: 'calendar', label: 'Calendario' },
+  { href: '/admin/fichas', icon: 'dog', label: 'Fichas' },
+  { href: '/admin/resumen', icon: 'wallet', label: 'Resumen' },
 ];
 
 const toLogin = () => window.location.replace('/admin/login');
@@ -44,7 +45,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   return (
     <div className="lg:pl-72">
       <header className="sticky top-0 z-20 flex items-center gap-3 bg-rose-soft px-3 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))] lg:hidden">
-        <button type="button" onClick={() => setOpen(true)} aria-label="Abrir menú" aria-expanded={open} className="h-11 w-11 rounded-xl text-2xl">☰</button>
+        <button type="button" onClick={() => setOpen(true)} aria-label="Abrir menú" aria-expanded={open} className="grid h-11 w-11 place-items-center rounded-xl"><Icon name="menu" className="h-7 w-7" /></button>
         <span className="font-display text-xl font-semibold">Karen Estética Canina</span>
       </header>
 
@@ -53,13 +54,13 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
       <aside className={`fixed inset-y-0 left-0 z-40 flex w-72 flex-col gap-6 overflow-y-auto bg-rose-soft p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-[calc(1.25rem+env(safe-area-inset-top))] transition-[transform,visibility] duration-200 motion-reduce:transition-none lg:visible lg:translate-x-0 ${open ? 'visible translate-x-0 shadow-2xl' : 'invisible -translate-x-full'}`}>
         <div className="flex items-start justify-between">
           <p className="font-display text-2xl font-extrabold leading-tight">Karen<br />Estética Canina</p>
-          <button type="button" onClick={() => setOpen(false)} aria-label="Cerrar menú" className="h-11 w-11 rounded-xl text-xl lg:hidden">✕</button>
+          <button type="button" onClick={() => setOpen(false)} aria-label="Cerrar menú" className="grid h-11 w-11 place-items-center rounded-xl lg:hidden"><Icon name="close" className="h-6 w-6" /></button>
         </div>
         <nav aria-label="Secciones" className="space-y-1.5">
           {SECTIONS.map((s) => (
             <Link key={s.href} href={s.href} onClick={() => setOpen(false)} aria-current={isActive(s.href) ? 'page' : undefined}
               className={`flex items-center gap-3 rounded-xl px-4 py-3 text-lg font-semibold transition ${isActive(s.href) ? 'bg-white shadow-sm' : 'hover:bg-white/50'}`}>
-              <span aria-hidden>{s.icon}</span>{s.label}
+              <Icon name={s.icon} className="h-6 w-6 text-rose-dark" />{s.label}
             </Link>
           ))}
         </nav>

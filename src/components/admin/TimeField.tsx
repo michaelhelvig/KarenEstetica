@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import Icon from '@/components/Icon';
 import { btnPrimary, input } from '@/lib/adminUi';
 import Popup from './Popup';
 
@@ -21,7 +22,7 @@ export default function TimeField({ label, value, onChange }: { label: string; v
     <div>
       <button ref={button} type="button" aria-haspopup="dialog" aria-expanded={open} aria-label={`${label}: ${text}`} onClick={() => setOpen((o) => !o)}
         className={`${input} flex w-44 items-center justify-between text-left`}>
-        {text}<span aria-hidden>🕐</span>
+        {text}<Icon name="clock" className="h-5 w-5 text-rose-dark" />
       </button>
       {open && (
         <Popup anchor={button} label={`Elegir ${label.toLowerCase()}`} onClose={() => setOpen(false)} className="w-44">

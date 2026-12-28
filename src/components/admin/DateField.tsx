@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import Icon from '@/components/Icon';
 import { fmt, input, todayAR } from '@/lib/adminUi';
 import MonthCalendar, { type DayInfo } from './MonthCalendar';
 import Popup from './Popup';
@@ -21,7 +22,7 @@ export default function DateField({ label, value, onChange, min, max, info, off,
       <span aria-hidden className="mb-1 block text-sm font-semibold">{label}</span>
       <button ref={button} type="button" aria-haspopup="dialog" aria-expanded={open} aria-label={`${label}: ${text}`} onClick={() => { setYm(month); setOpen((o) => !o); }}
         className={`${input} flex w-44 items-center justify-between text-left`}>
-        {text}<span aria-hidden>📅</span>
+        {text}<Icon name="calendar" className="h-5 w-5 text-rose-dark" />
       </button>
       {open && (
         <Popup anchor={button} label={`Elegir ${label.toLowerCase()}`} onClose={() => setOpen(false)} className="w-[19rem]">

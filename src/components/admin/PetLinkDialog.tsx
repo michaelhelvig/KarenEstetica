@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import Icon from '@/components/Icon';
 import { api, btnGhost, btnPrimary, input } from '@/lib/adminUi';
 import { norm, photoUrl, type PetSummary } from '@/lib/pets';
 
@@ -56,7 +57,7 @@ export default function PetLinkDialog({ appt, pets, onLinked, onClose }: {
                     <button type="button" disabled={busy} onClick={() => link(p.id)} className="flex w-full items-center gap-3 rounded-xl bg-blush p-2 text-left transition hover:bg-rose-soft">
                       <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-lg bg-rose-soft text-xl">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        {src ? <img src={src} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span aria-hidden>🐶</span>}
+                        {src ? <img src={src} alt="" loading="lazy" className="h-full w-full object-cover" /> : <Icon name="dog" className="h-6 w-6 text-rose/70" />}
                       </span>
                       <span className="min-w-0"><span className="block truncate font-semibold">{p.name}</span>{p.owner_name && <span className="block truncate text-sm text-ink/70">{p.owner_name}</span>}</span>
                     </button>

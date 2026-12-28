@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Icon from '@/components/Icon';
 import { useRouter } from 'next/navigation';
 import DateField from '@/components/admin/DateField';
 import DayAppointments from '@/components/admin/DayAppointments';
@@ -105,7 +106,7 @@ export default function Resumen() {
   const people = (mm?.workers ?? []).map((w) => ({ ...w, total: sum(entries.filter((e) => e.worker_id === w.id)) })).filter((w) => w.active || w.total);
   const maxPerson = Math.max(1, ...people.map((p) => p.total));
 
-  const arrow = 'h-11 w-11 rounded-full bg-white/15 text-xl transition hover:bg-white/25 disabled:opacity-30';
+  const arrow = 'grid h-11 w-11 place-items-center rounded-full bg-white/15 transition hover:bg-white/25 disabled:opacity-30';
 
   return (
     <div className="space-y-8">
@@ -114,16 +115,17 @@ export default function Resumen() {
 
       <section aria-label="Total del mes" className="rounded-3xl bg-rose-dark p-5 text-white shadow-sm sm:p-7">
         <div className="flex items-center justify-between">
-          <button type="button" aria-label="Mes anterior" onClick={() => setYm(shiftMonth(ym, -1))} className={arrow}>‹</button>
+          <button type="button" aria-label="Mes anterior" onClick={() => setYm(shiftMonth(ym, -1))} className={arrow}><Icon name="left" className="h-6 w-6" /></button>
           <h2 className="font-display text-xl font-semibold">{monthName(ym)}</h2>
-          <button type="button" aria-label="Mes siguiente" disabled={ym >= thisMonth} onClick={() => setYm(shiftMonth(ym, 1))} className={arrow}>›</button>
+          <button type="button" aria-label="Mes siguiente" disabled={ym >= thisMonth} onClick={() => setYm(shiftMonth(ym, 1))} className={arrow}><Icon name="right" className="h-6 w-6" /></button>
         </div>
         <div className="py-5 text-center">
           <p>{ym === thisMonth ? 'Facturado en lo que va del mes' : 'Facturado en el mes'}</p>
           <p className="font-display text-[clamp(2rem,11vw,3.75rem)] font-extrabold leading-tight tabular-nums">{mm ? money(total) : '…'}</p>
           {diff !== null && (
-            <p className={`mt-2 inline-block rounded-full bg-white px-3 py-1 text-sm font-semibold ${diff >= 0 ? 'text-green-800' : 'text-red-800'}`}>
-              {diff > 0 ? `▲ ${diff}% más` : diff < 0 ? `▼ ${-diff}% menos` : 'Igual'} que {cut === '31' ? `en ${prevName}` : `del 1 al ${Number(cut)} de ${prevName}`}
+            <p className={`mt-2 inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-semibold sm:text-sm ${diff >= 0 ? 'text-green-800' : 'text-red-800'}`}>
+              {diff !== 0 && <Icon name={diff > 0 ? 'up' : 'fall'} className="h-4 w-4" />}
+              <span>{diff > 0 ? `${diff}% más` : diff < 0 ? `${-diff}% menos` : 'Igual'} que {cut === '31' ? `en ${prevName}` : `del 1 al ${Number(cut)} de ${prevName}`}</span>
             </p>
           )}
         </div>
@@ -166,7 +168,7 @@ export default function Resumen() {
             <span className="whitespace-nowrap font-display text-lg font-semibold sm:text-xl">Total del día</span>
             <span className="font-display text-2xl font-extrabold tabular-nums text-green-800 sm:text-3xl">{money(dayTotal)}</span>
           </div>
-          <button disabled={busy || !dirty} className={`${btnPrimary} w-full`}>{busy ? 'Guardando…' : saved && !dirty ? 'Guardado ✓' : 'Guardar'}</button>
+          <button disabled={busy || !dirty} className={`${btnPrimary} flex w-full items-center justify-center gap-2`}>{busy ? 'Guardando…' : saved && !dirty ? <>Guardado<Icon name="check" /></> : 'Guardar'}</button>
         </form>
         <div className="mt-5"><DayAppointments day={day} onOpenCalendar={openCalendar} /></div>
       </section>

@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import Icon from '@/components/Icon';
 
 type InstallEvent = Event & { prompt: () => Promise<void> };
 
@@ -43,7 +44,7 @@ export default function InstallButton({ label = 'Instalar app', className = DEFA
 
   return (
     <div>
-      <button type="button" onClick={click} className={className}>📲 {label}</button>
+      <button type="button" onClick={click} className={`inline-flex items-center gap-2 ${className ?? ''}`}><Icon name="phone" />{label}</button>
       {help && (
         <p className="mt-3 max-w-xs rounded-xl bg-white p-3 text-sm text-ink shadow">
           En tu iPhone: tocá el botón <b>Compartir</b> (el cuadrado con la flecha hacia arriba) y elegí <b>“Agregar a inicio”</b>.

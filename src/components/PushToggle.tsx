@@ -1,16 +1,9 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Icon from '@/components/Icon';
+import { PUSH_KEY, registerSW, subscribePush } from '@/lib/serviceWorker';
 
-const KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? '';
 type State = 'loading' | 'insecure' | 'nokey' | 'unsupported' | 'ios-install' | 'denied' | 'off' | 'on';
-
-function keyToBytes(b64: string) {
-  const raw = atob((b64 + '='.repeat((4 - (b64.length % 4)) % 4)).replace(/-/g, '+').replace(/_/g, '/'));
-  const out = new Uint8Array(new ArrayBuffer(raw.length));
-  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
-  return out;
-}
 
 // El service worker sólo existe en la versión publicada (build/Vercel); si no responde, devolvemos null.
 const getRegistration = () =>
@@ -42,7 +35,7 @@ export default function PushToggle() {
       const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
       const standalone = window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
       if (ios && !standalone) return setState('ios-install'); // en iPhone sólo funciona con la app instalada
-      if (!KEY) return setState('nokey');
+      if (!PUSH_KEY) return setState('nokey');
       const missing = [
         ...('serviceWorker' in navigator ? [] : ['Service Worker']),
         ...('PushManager' in window ? [] : ['PushManager']),
@@ -55,7 +48,7 @@ export default function PushToggle() {
       }
       if (Notification.permission === 'denied') return setState('denied');
       try {
-        const reg = await navigator.serviceWorker.getRegistration('/admin');
+        const reg = await registerSW();
         const sub = await reg?.pushManager.getSubscription();
         if (!sub || Notification.permission !== 'granted') return setState('off');
         // Se vuelve a registrar siempre: el permiso queda en el dispositivo aunque la base ya no lo tenga, o puede haber cambiado de cuenta.
@@ -71,7 +64,7 @@ export default function PushToggle() {
       if (perm !== 'granted') return setState(perm === 'denied' ? 'denied' : 'off');
       const reg = await getRegistration();
       if (!reg) return setMsg('Las notificaciones sólo funcionan en la versión publicada (npm run build + npm start, o Vercel).');
-      const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyToBytes(KEY) }));
+      const sub = (await reg.pushManager.getSubscription()) ?? (await subscribePush(reg));
       if (!(await save(sub)).ok) throw new Error();
       setState('on');
       setMsg('¡Listo! Tocá "Enviar prueba" para ver cómo llega.');
@@ -83,7 +76,7 @@ export default function PushToggle() {
   async function disable() {
     setBusy(true); setMsg('');
     try {
-      const reg = await navigator.serviceWorker.getRegistration('/admin');
+      const reg = await registerSW();
       const sub = await reg?.pushManager.getSubscription();
       if (sub) {
         await fetch('/api/admin/push', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint: sub.endpoint }) });
@@ -117,7 +110,7 @@ export default function PushToggle() {
       {state === 'nokey' && <p className={note}>Faltan configurar las claves de notificaciones (VAPID) en el servidor.</p>}
       {state === 'unsupported' && (
         <div className="space-y-1">
-          <p className={note}>Este dispositivo o navegador no permite notificaciones. En iPhone hace falta iOS 16.4 o más nuevo y abrir la app desde su ícono de inicio; si ya la tenías instalada, borrala y volvé a agregarla desde Safari entrando a /admin. En computadora probá con Chrome o Edge.</p>
+          <p className={note}>Este dispositivo o navegador no permite notificaciones. En iPhone hace falta iOS 16.4 o más nuevo y abrir la app desde su ícono de inicio; si ya la tenías instalada, borrala y volvé a agregarla desde Safari entrando a la dirección del panel. En computadora probá con Chrome o Edge.</p>
           {detail && <p className="text-xs text-ink/50">{detail}</p>}
         </div>
       )}

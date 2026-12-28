@@ -2,12 +2,12 @@ export const dynamic = 'force-static';
 
 export function GET() {
   const manifest = {
-    id: '/admin',
+    id: '/admin', // no cambiar: es lo que identifica a las apps ya instaladas, de cuando el panel estaba en /admin
     name: 'Karen Turnos',
     short_name: 'Karen Turnos',
     description: 'Panel de turnos de Karen Estética Canina.',
-    start_url: '/admin',
-    scope: '/admin',
+    start_url: '/',
+    scope: '/',
     display: 'standalone',
     orientation: 'portrait',
     background_color: '#FFF4F7',

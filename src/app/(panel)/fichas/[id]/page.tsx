@@ -39,7 +39,7 @@ export default function Ficha() {
   }
 
   const alertBox = error && <p role="alert" className="rounded-lg bg-red-100 px-3 py-2 text-sm text-red-800">{error}</p>;
-  const back = <Link href="/admin/fichas" className="inline-flex items-center gap-1 py-1 text-sm underline"><Icon name="left" className="h-4 w-4" />Todas las fichas</Link>;
+  const back = <Link href="/fichas" className="inline-flex items-center gap-1 py-1 text-sm underline"><Icon name="left" className="h-4 w-4" />Todas las fichas</Link>;
   if (!d) return <div className="space-y-4">{back}{alertBox || <p className="text-ink/60">Cargando ficha…</p>}</div>;
 
   const { pet, visits } = d;
@@ -64,7 +64,7 @@ export default function Ficha() {
     if (!(await ask({ title: `¿Borrar la ficha de ${pet.name}?`, text: 'Se borran también sus visitas y todas sus fotos. No se puede deshacer.', yes: 'Sí, borrar' }))) return;
     if (!(await change(url, 'DELETE'))) return;
     patchCache<{ pets: PetSummary[] }>(PETS_URL, (x) => ({ pets: x.pets.filter((p) => p.id !== id) }));
-    router.replace('/admin/fichas');
+    router.replace('/fichas');
   }
   async function removeVisit(v: Visit) {
     const withPhoto = visits.filter((x) => x.photo_path); // de la más nueva a la más vieja

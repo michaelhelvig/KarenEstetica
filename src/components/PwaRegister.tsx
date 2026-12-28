@@ -1,12 +1,9 @@
 'use client';
 import { useEffect } from 'react';
+import { registerSW } from '@/lib/serviceWorker';
 
-/** Registra el service worker (sólo en el panel /admin y en producción). */
+/** Registra el service worker al abrir el panel. */
 export default function PwaRegister() {
-  useEffect(() => {
-    if ('serviceWorker' in navigator && process.env.NODE_ENV === 'production') {
-      navigator.serviceWorker.register('/sw.js', { scope: '/admin' }).catch(() => { });
-    }
-  }, []);
+  useEffect(() => { registerSW(); }, []);
   return null;
 }

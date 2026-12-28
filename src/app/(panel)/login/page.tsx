@@ -16,7 +16,7 @@ export default function Login() {
     setBusy(true);
     try {
       const r = await fetch(signup ? '/api/admin/signup' : '/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) });
-      if (r.ok) return window.location.replace('/admin'); // recarga completa: el servidor ya ve la sesión
+      if (r.ok) return window.location.replace('/'); // recarga completa: el servidor ya ve la sesión
       setError((await r.json().catch(() => null))?.error ?? 'Algo salió mal. Probá de nuevo.');
     } catch { setError('Sin conexión. Probá de nuevo.'); }
     setBusy(false);

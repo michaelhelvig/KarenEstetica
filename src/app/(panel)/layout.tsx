@@ -4,7 +4,7 @@ import AdminShell from '@/components/admin/AdminShell';
 
 export const metadata: Metadata = {
   title: 'Karen Turnos',
-  manifest: '/admin/manifest.webmanifest',
+  manifest: '/manifest.webmanifest',
   robots: { index: false, follow: false },
   appleWebApp: { capable: true, title: 'Karen Turnos', statusBarStyle: 'default' },
 };

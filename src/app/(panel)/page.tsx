@@ -46,12 +46,12 @@ export default function Calendario() {
 
   const today = todayAR();
 
-  // El día elegido queda en la dirección (/admin?dia=2026-12-22): así se puede llegar desde Resumen y volver desde una ficha.
+  // El día elegido queda en la dirección (/?dia=2026-12-22): así se puede llegar desde Resumen y volver desde una ficha.
   useEffect(() => {
     const d = new URLSearchParams(window.location.search).get('dia');
     if (isRealDate(d)) { setSel(d); setYm(d.slice(0, 7)); scrollToDay.current = true; }
   }, []);
-  useEffect(() => { window.history.replaceState(null, '', sel ? `/admin?dia=${sel}` : '/admin'); }, [sel]);
+  useEffect(() => { window.history.replaceState(null, '', sel ? `/?dia=${sel}` : '/'); }, [sel]);
   const ready = !!main;
   useEffect(() => { if (ready && scrollToDay.current) { scrollToDay.current = false; dayList.current?.scrollIntoView(); } }, [ready, sel]);
   useEffect(() => { api<{ pets: PetSummary[] }>(PETS_URL).then((r) => r.data && setPets(r.data.pets)); }, []);
@@ -180,7 +180,7 @@ export default function Calendario() {
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                 {(petId || pets) && (
-                  <button type="button" onPointerDown={() => petId && preload(petUrl(petId))} onClick={() => (petId ? router.push(`/admin/fichas/${petId}`) : setLinking(a))}
+                  <button type="button" onPointerDown={() => petId && preload(petUrl(petId))} onClick={() => (petId ? router.push(`/fichas/${petId}`) : setLinking(a))}
                     className="inline-flex items-center gap-1.5 rounded-lg border-2 border-transparent bg-rose-soft px-3 py-1.5 text-sm font-semibold transition hover:bg-rose/30"><Icon name="paw" className="h-4 w-4" />{petId ? 'Ver ficha' : 'Buscar ficha'}</button>
                 )}
                 {a.appt_date >= today && <button onClick={async () => { if (await ask({ title: `¿Cancelar el turno de ${a.pet_name}?`, text: `Es el ${fmt(a.appt_date)} a las ${a.appt_time.slice(0, 5)}.`, yes: 'Sí, cancelar' })) cancel(a); }}
@@ -214,7 +214,7 @@ export default function Calendario() {
           onClose={() => setDepositOf(null)} onSave={(amount) => saveDeposit(depositOf, amount)} />
       )}
 
-      {linking && <PetLinkDialog appt={linking} pets={pets ?? []} onClose={() => setLinking(null)} onLinked={(id) => router.push(`/admin/fichas/${id}`)} />}
+      {linking && <PetLinkDialog appt={linking} pets={pets ?? []} onClose={() => setLinking(null)} onLinked={(id) => router.push(`/fichas/${id}`)} />}
 
       {booking && (
         <ManualBooking initialDate={sel && sel >= today ? sel : today} services={services} schedule={schedule} byDate={byDate} pets={pets ?? []} info={info} off={off} onClose={() => setBooking(false)}

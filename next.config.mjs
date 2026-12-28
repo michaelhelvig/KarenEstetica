@@ -1,8 +1,11 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // El sistema es sólo el panel: la dirección principal lleva ahí (y, sin sesión, al login).
+  // El panel estaba en /admin: los links guardados y las apps ya instaladas siguen llegando.
   async redirects() {
-    return [{ source: '/', destination: '/admin', permanent: false }];
+    return [
+      { source: '/admin', destination: '/', permanent: false },
+      { source: '/admin/:path*', destination: '/:path*', permanent: false },
+    ];
   },
 };
 export default nextConfig;

@@ -71,7 +71,7 @@ export default function Resumen() {
   }
   async function openCalendar() {
     if (dirty && !(await ask({ title: '¿Salir sin guardar?', text: `Se pierden los montos que escribiste para el ${fmt(day)}.`, yes: 'Sí, salir' }))) return;
-    router.push(`/admin?dia=${day}`);
+    router.push(`/?dia=${day}`);
   }
   async function save(e: React.FormEvent) {
     e.preventDefault(); setError(''); setBusy(true);

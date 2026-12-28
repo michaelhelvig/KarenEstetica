@@ -2,7 +2,7 @@
 
 Next.js 16 (App Router) + Tailwind + Supabase (base, fotos y login). Deploy en Vercel: https://karenesteticacanina.vercel.app
 
-Es un sistema privado: lo único público es `/pago`, adonde vuelve Galiopay, y no muestra datos. `/` lleva a `/admin` y, sin sesión, a `/admin/login`.
+Es un sistema privado: lo único público es `/pago`, adonde vuelve Galiopay, y no muestra datos. El panel está en la raíz del dominio y, sin sesión, lleva a `/login`. `/admin`, la dirección anterior, redirige.
 
 ## Puesta en marcha
 1. **Base**: en Supabase > SQL Editor ejecutar en orden `sql/schema.sql`, `sql/fichas.sql`, `sql/resumen.sql`, `sql/turnos_fichas.sql`, `sql/abono.sql`, `sql/notificaciones.sql` y `sql/horarios_sabado.sql`.
@@ -18,11 +18,11 @@ Es un sistema privado: lo único público es `/pago`, adonde vuelve Galiopay, y 
 - Si se olvidan la clave: borrar el usuario en Supabase > Authentication > Users y volver a crear la cuenta desde el login. No se pierde nada: los turnos y las fichas no dependen del usuario.
 
 ## Secciones
-- **Calendario** (`/admin`): calendario con historial, turnos, seña, días cerrados e imagen para estados.
+- **Calendario** (`/`): calendario con historial, turnos, seña, días cerrados e imagen para estados.
   La seña cobrada se guarda en `deposit_amount` y `paid_at`; sin `paid_at` = sin seña.
-- **Fichas** (`/admin/fichas`): datos, foto, comportamiento (+++, -++, +--, ---) y visitas con foto. La foto de la última visita pasa a ser la de perfil.
-- **Resumen** (`/admin/resumen`): lo que facturó cada una por día y el total del mes. El equipo está en la tabla `workers`.
-- Para sumar otra: agregarla en `SECTIONS` (`src/components/admin/AdminShell.tsx`) y crear su carpeta en `src/app/admin`.
+- **Fichas** (`/fichas`): datos, foto, comportamiento (+++, -++, +--, ---) y visitas con foto. La foto de la última visita pasa a ser la de perfil.
+- **Resumen** (`/resumen`): lo que facturó cada una por día y el total del mes. El equipo está en la tabla `workers`.
+- Para sumar otra: agregarla en `SECTIONS` (`src/components/admin/AdminShell.tsx`) y crear su carpeta en `src/app/(panel)`.
 
 ## Abono mensual (Galiopay)
 Avisa desde 5 días antes, y pasados los días de gracia bloquea el panel hasta que se pague: sólo quedan a la vista los próximos turnos, sin poder editar. La lógica está en `src/lib/subscription.ts`.

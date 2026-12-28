@@ -8,21 +8,21 @@ import PushToggle from '@/components/PushToggle';
 import { SubscriptionBlocked, SubscriptionNotice, useSubscription } from '@/components/admin/Subscription';
 import { api, btnPrimary, PETS_URL, preload, summaryUrl, todayAR, UNAUTHORIZED } from '@/lib/adminUi';
 
-// Para sumar una sección nueva al panel: agregarla acá y crear su carpeta en src/app/admin.
+// Para sumar una sección nueva al panel: agregarla acá y crear su carpeta en src/app/(panel).
 const SECTIONS: { href: string; icon: IconName; label: string }[] = [
-  { href: '/admin', icon: 'calendar', label: 'Calendario' },
-  { href: '/admin/fichas', icon: 'dog', label: 'Fichas' },
-  { href: '/admin/resumen', icon: 'wallet', label: 'Resumen' },
+  { href: '/', icon: 'calendar', label: 'Calendario' },
+  { href: '/fichas', icon: 'dog', label: 'Fichas' },
+  { href: '/resumen', icon: 'wallet', label: 'Resumen' },
 ];
 
-const toLogin = () => window.location.replace('/admin/login');
+const toLogin = () => window.location.replace('/login');
 const logout = async () => { await api('/api/admin/login', 'DELETE'); toLogin(); };
 
 /** Marco del panel: side-bar (menú desplegable en el celular) y la sección elegida. */
 export default function AdminShell({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const path = usePathname();
-  const isActive = (href: string) => (href === '/admin' ? path === href : path.startsWith(href));
+  const isActive = (href: string) => (href === '/' ? path === href : path.startsWith(href));
 
   useEffect(() => {
     window.addEventListener(UNAUTHORIZED, toLogin); // la sesión venció o se cerró
@@ -30,7 +30,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   }, []);
   useEffect(() => { setOpen(false); }, [path]);
   // Con la pantalla ya abierta, se traen las otras secciones para que entrar en ellas sea inmediato.
-  const onLogin = path === '/admin/login';
+  const onLogin = path === '/login';
   const { sub, refresh } = useSubscription(!onLogin);
   useEffect(() => {
     if (onLogin) return;

@@ -9,7 +9,7 @@ export default function Pago() {
         <h1 className="font-display text-3xl font-extrabold leading-tight">¡Gracias!</h1>
         <p>Cuando se acredite la transferencia, el sistema se actualiza solo.</p>
         <p className="text-ink/70">Si usás la app instalada, cerrá esta pantalla y volvé a abrirla.</p>
-        <Link href="/admin" className={`${btnPrimary} block text-center`}>Volver al sistema</Link>
+        <Link href="/" className={`${btnPrimary} block text-center`}>Volver al sistema</Link>
       </div>
     </main>
   );

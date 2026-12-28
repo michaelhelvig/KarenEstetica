@@ -7,7 +7,7 @@ export default function NuevaFicha() {
   return (
     <div className="space-y-5">
       <h1 className="font-display text-3xl font-extrabold">Nueva mascota</h1>
-      <PetForm onSaved={(id) => router.replace(`/admin/fichas/${id}`)} onCancel={() => router.push('/admin/fichas')} />
+      <PetForm onSaved={(id) => router.replace(`/fichas/${id}`)} onCancel={() => router.push('/fichas')} />
     </div>
   );
 }

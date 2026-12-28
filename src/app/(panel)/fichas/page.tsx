@@ -20,7 +20,7 @@ export default function Fichas() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-3xl font-extrabold">Fichas</h1>
-        <Link href="/admin/fichas/nueva" className={btnPrimary}>+ Nueva mascota</Link>
+        <Link href="/fichas/nueva" className={btnPrimary}>+ Nueva mascota</Link>
       </div>
 
       {error && <p role="alert" className="rounded-lg bg-red-100 px-3 py-2 text-sm text-red-800">{error}</p>}
@@ -37,7 +37,7 @@ export default function Fichas() {
           const src = photoUrl(p);
           return (
             <li key={p.id}>
-              <Link href={`/admin/fichas/${p.id}`} onPointerDown={() => preload(petUrl(p.id))} className="block overflow-hidden rounded-2xl bg-white shadow-sm transition hover:shadow-md">
+              <Link href={`/fichas/${p.id}`} onPointerDown={() => preload(petUrl(p.id))} className="block overflow-hidden rounded-2xl bg-white shadow-sm transition hover:shadow-md">
                 <span className="grid aspect-square place-items-center bg-rose-soft text-6xl">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   {src ? <img src={src} alt="" loading="lazy" className="h-full w-full object-cover" /> : <Icon name="paw" className="h-1/2 w-1/2 text-rose/70" />}

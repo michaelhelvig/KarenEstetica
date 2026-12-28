@@ -22,7 +22,7 @@ self.addEventListener('push', (event) => {
       body: data.body || 'Abrí la app para ver más.',
       icon: '/icons/icon-192.png',
       badge: '/icons/icon-192.png',
-      data: { url: data.url || '/admin' },
+      data: { url: data.url || '/' },
       tag: data.tag || undefined,
     }),
   );
@@ -30,11 +30,11 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const url = (event.notification.data && event.notification.data.url) || '/admin';
+  const url = (event.notification.data && event.notification.data.url) || '/';
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
       for (const c of list) {
-        if (c.url.includes('/admin') && 'focus' in c) {
+        if ('focus' in c) {
           return c.focus().then((w) => (w && w.navigate ? w.navigate(url) : w)).catch(() => { });
         }
       }

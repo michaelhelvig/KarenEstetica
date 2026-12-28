@@ -5,7 +5,7 @@ Next.js 16 (App Router) + Tailwind + Supabase (base, fotos y login). Deploy en V
 Es un sistema privado: lo único público es `/pago`, adonde vuelve Galiopay, y no muestra datos. `/` lleva a `/admin` y, sin sesión, a `/admin/login`.
 
 ## Puesta en marcha
-1. **Base**: en Supabase > SQL Editor ejecutar en orden `sql/schema.sql`, `sql/fichas.sql`, `sql/resumen.sql`, `sql/turnos_fichas.sql`, `sql/abono.sql` y `sql/notificaciones.sql`.
+1. **Base**: en Supabase > SQL Editor ejecutar en orden `sql/schema.sql`, `sql/fichas.sql`, `sql/resumen.sql`, `sql/turnos_fichas.sql`, `sql/abono.sql`, `sql/notificaciones.sql` y `sql/horarios_sabado.sql`.
 2. **Variables**: `cp .env.example .env.local` y completarlas. En Vercel, las mismas en Settings > Environment Variables.
 3. `npm install` y `npm run dev` → http://localhost:3000
 4. **Cuenta**: con el email ya puesto en `ADMIN_EMAILS`, entrar y tocar *Crear cuenta*.
@@ -54,7 +54,7 @@ Se activan en cada dispositivo desde el menú. En iPhone, sólo con la app insta
 ## Configuración desde Supabase (Table Editor)
 - `settings`: hasta cuántos días adelante y con qué anticipación aparecen horarios
   en la imagen para estados.
-- `schedule`: horarios por día (0 = domingo … 6 = sábado). Cada fila es un turno, con inicio y fin. Sin filas = no se trabaja (sale tachado).
+- `schedule`: horarios por día (0 = domingo … 6 = sábado). Cada fila es un turno, con inicio y fin. Sin filas = no se trabaja (sale tachado). El sábado tiene los suyos.
 - `services`: servicios del desplegable.
 - `workers`: quiénes aparecen en Resumen. Para sacar a alguien, `active` en false (sus montos se conservan).
 

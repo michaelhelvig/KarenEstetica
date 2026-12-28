@@ -95,7 +95,7 @@ export default function Ficha() {
       <section className="overflow-hidden rounded-3xl bg-white shadow-sm sm:flex">
         <div className="grid aspect-square place-items-center bg-rose-soft text-8xl sm:w-72 sm:shrink-0 sm:self-start">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          {photo ? <img src={photo} alt={`Foto de ${pet.name}`} className="h-full w-full object-cover" /> : <Icon name="dog" className="h-1/2 w-1/2 text-rose/70" />}
+          {photo ? <img src={photo} alt={`Foto de ${pet.name}`} className="h-full w-full object-cover" /> : <Icon name="paw" className="h-1/2 w-1/2 text-rose/70" />}
         </div>
         <div className="min-w-0 flex-1 space-y-4 p-5 sm:p-6">
           <h1 className="break-words font-display text-3xl font-extrabold leading-tight">{pet.name}</h1>

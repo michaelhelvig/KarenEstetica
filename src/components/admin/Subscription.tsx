@@ -44,6 +44,7 @@ const Detail = ({ sub }: { sub: Due }) => (
   <>
     <span className="block text-xl font-bold">{money(sub.amount + sub.fee)}</span>
     {sub.fee > 0 && <span className="block text-sm text-ink/70">{money(sub.amount)} + {money(sub.fee)} de comisiones</span>}
+    <span className="mt-1 block text-sm">Transferí el importe exacto: <b>{money(sub.amount + sub.fee)}</b>. Si es otro monto, el pago no se acredita.</span>
   </>
 );
 const ErrorText = ({ text }: { text: string }) => (text ? <p role="alert" className="rounded-lg bg-red-100 px-3 py-2 text-sm text-red-800">{text}</p> : null);

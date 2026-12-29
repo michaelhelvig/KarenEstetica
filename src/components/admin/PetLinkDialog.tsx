@@ -41,14 +41,14 @@ export default function PetLinkDialog({ appt, pets, onLinked, onClose }: {
       className="!m-auto max-h-[calc(100dvh-1.5rem)] w-[calc(100%-2rem)] max-w-md rounded-3xl bg-white p-0 text-ink shadow-2xl backdrop:bg-ink/40">
       <div className="space-y-4 p-5 sm:p-6">
         <div>
-          <h2 id="pl-title" className="break-words font-display text-2xl font-semibold leading-tight">Ficha de {appt.pet_name}</h2>
-          <p className="text-sm text-ink/70">Dueño: {appt.owner_name}. Este turno todavía no tiene una ficha vinculada.</p>
+          <h2 id="pl-title" className="break-words font-display text-2xl font-semibold leading-tight">Ficha de {appt.owner_name}</h2>
+          <p className="text-sm text-ink/70">Perrito: {appt.pet_name}. Este turno todavía no tiene una ficha vinculada.</p>
         </div>
         <button type="button" disabled={busy} onClick={create} className={`${btnPrimary} w-full`}>+ Crear ficha con estos datos</button>
         {pets.length > 0 && (
           <div className="space-y-2">
             <p className="text-sm font-semibold">O elegí una que ya existe</p>
-            <input type="search" aria-label="Buscar ficha" placeholder="Buscar por perrito o dueño" value={q} onChange={(e) => setQ(e.target.value)} className={`${input} w-full`} />
+            <input type="search" aria-label="Buscar ficha" placeholder="Buscar por dueño o perrito" value={q} onChange={(e) => setQ(e.target.value)} className={`${input} w-full`} />
             <ul className="max-h-60 space-y-2 overflow-y-auto">
               {found.map((p) => {
                 const src = photoUrl(p);
@@ -59,7 +59,7 @@ export default function PetLinkDialog({ appt, pets, onLinked, onClose }: {
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         {src ? <img src={src} alt="" loading="lazy" className="h-full w-full object-cover" /> : <Icon name="paw" className="h-6 w-6 text-rose/70" />}
                       </span>
-                      <span className="min-w-0"><span className="block truncate font-semibold">{p.name}</span>{p.owner_name && <span className="block truncate text-sm text-ink/70">{p.owner_name}</span>}</span>
+                      <span className="min-w-0"><span className="block truncate font-semibold">{p.owner_name || p.name}</span>{p.owner_name && <span className="block truncate text-sm text-ink/70">{p.name}</span>}</span>
                     </button>
                   </li>
                 );

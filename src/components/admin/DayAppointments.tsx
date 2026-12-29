@@ -36,7 +36,7 @@ export default function DayAppointments({ day, onOpenCalendar }: { day: string; 
           {list.map((a) => (
             <li key={a.id} className="flex items-baseline gap-3 py-2">
               <span className="font-semibold tabular-nums">{a.appt_time.slice(0, 5)}</span>
-              <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{a.pet_name}</span><span className="block truncate text-sm text-ink/70">{a.owner_name}{a.service ? ` · ${a.service}` : ''}</span></span>
+              <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{a.owner_name}</span><span className="block truncate text-sm text-ink/70">{a.pet_name}{a.service ? ` · ${a.service}` : ''}</span></span>
               <span className="text-right text-sm">{a.status === 'refund_pending' ? 'Devolver seña' : a.paid_at ? <>Seña <b className="text-green-700">{money(a.deposit_amount)}</b></> : <span className="text-ink/70">Sin seña</span>}</span>
             </li>
           ))}

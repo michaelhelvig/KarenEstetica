@@ -126,15 +126,13 @@ export default function PetForm({ pet, onSaved, onCancel }: { pet?: Pet; onSaved
 
       <fieldset>
         <legend className={label}>Comportamiento</legend>
-        <div className="grid grid-cols-4 gap-2">
-          {BEHAVIORS.map((b, i) => (
-            <div key={b.value} className="text-center">
-              <button type="button" aria-pressed={f.behavior === b.value} aria-label={b.label} onClick={() => setF((x) => ({ ...x, behavior: x.behavior === b.value ? '' : b.value }))}
-                className={`w-full rounded-xl border-2 py-2 text-2xl font-bold leading-none transition ${f.behavior === b.value ? `${behaviorTone(b.value)} border-current` : 'border-ink/10 text-ink/60 hover:border-ink/30'}`}>{minus(b.value)}</button>
-              {(i === 0 || i === BEHAVIORS.length - 1) && <span aria-hidden className="text-sm text-ink/70">{b.label}</span>}
-            </div>
+        <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
+          {BEHAVIORS.map((b) => (
+            <button key={b.value} type="button" aria-pressed={f.behavior === b.value} aria-label={b.label} onClick={() => setF((x) => ({ ...x, behavior: x.behavior === b.value ? '' : b.value }))}
+              className={`h-11 whitespace-nowrap rounded-xl border-2 text-base font-bold leading-none transition sm:text-2xl ${f.behavior === b.value ? `bg-ink/5 ${behaviorTone(b.value)} border-current` : 'border-ink/10 text-ink/60 hover:border-ink/30'}`}>{minus(b.value)}</button>
           ))}
         </div>
+        <div aria-hidden className="mt-1 flex justify-between text-sm text-ink/70"><span>{BEHAVIORS[0].label}</span><span>{BEHAVIORS[BEHAVIORS.length - 1].label}</span></div>
       </fieldset>
 
       {error && <p role="alert" className="rounded-lg bg-red-100 px-3 py-2 text-sm text-red-800">{error}</p>}

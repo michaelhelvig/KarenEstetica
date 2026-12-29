@@ -1,11 +1,14 @@
 import { isDate } from './dates';
 
 export const SIZES = ['Mini', 'Pequeño', 'Mediano', 'Mediano/Grande', 'Grande'];
+/** "Mediano" -> "MED", "Mediano/Grande" -> "MED/GRA" */
+export const shortSize = (s: string) => (s === 'Mini' ? 'MINI' : s.split('/').map((x) => x.slice(0, 3).toUpperCase()).join('/'));
 
 export const BEHAVIORS = [
   { value: '+++', label: 'Excelente' },
-  { value: '-++', label: 'Bueno' },
-  { value: '+--', label: 'Difícil' },
+  { value: '++-', label: 'Bueno' },
+  { value: '++--', label: 'Regular' },
+  { value: '--+', label: 'Difícil' },
   { value: '---', label: 'Muy malo' },
 ];
 
@@ -19,7 +22,7 @@ export type PetFields = {
 };
 export type Pet = PetFields & { id: string; photo_path: string | null };
 /** `first_visit`: fecha de su primera visita, o null si todavía no tiene ninguna. */
-export type PetSummary = Pick<Pet, 'id' | 'name' | 'owner_name' | 'phone' | 'photo_path' | 'address' | 'extra_phones'> & { first_visit: string | null };
+export type PetSummary = Pick<Pet, 'id' | 'name' | 'owner_name' | 'phone' | 'photo_path' | 'address' | 'extra_phones' | 'size' | 'behavior'> & { first_visit: string | null };
 export type Appt = {
   id: string; pet_name: string; owner_name: string; phone: string; service: string | null; appt_date: string; appt_time: string;
   status: string; deposit_amount: number; paid_at: string | null; mp_payment_id: string | null; pet_id: string | null;
@@ -67,7 +70,7 @@ export function parsePet(b: Record<string, unknown> | null): { fields: PetFields
   if (!name) return { error: 'Completá el nombre del perrito.' };
   const fee = b?.transfer_fee ?? null;
   if (fee !== null && toAmount(fee) === null) return { error: 'El valor de traslado no es válido.' };
-  const behavior = text('behavior', 3);
+  const behavior = text('behavior', 4);
   if (behavior && !BEHAVIORS.some((x) => x.value === behavior)) return { error: 'El comportamiento no es válido.' };
   const extra_phones: ExtraPhone[] = (Array.isArray(b?.extra_phones) ? b.extra_phones : []).slice(0, MAX_EXTRA_PHONES)
     .map((x) => ({ phone: String(x?.phone ?? '').trim().slice(0, 30), name: String(x?.name ?? '').trim().slice(0, 40) }))

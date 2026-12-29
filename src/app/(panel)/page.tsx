@@ -7,6 +7,7 @@ import DateField from '@/components/admin/DateField';
 import DepositDialog from '@/components/admin/DepositDialog';
 import ManualBooking, { type Slot } from '@/components/admin/ManualBooking';
 import MonthCalendar, { type DayInfo } from '@/components/admin/MonthCalendar';
+import PetBadge from '@/components/admin/PetBadge';
 import PetLinkDialog from '@/components/admin/PetLinkDialog';
 import { useConfirm } from '@/components/admin/useConfirm';
 import StatusImageMaker from '@/components/StatusImageMaker';
@@ -163,11 +164,12 @@ export default function Calendario() {
             {!sel && <h3 className="font-display text-lg font-semibold text-ink/70">{dayTitle(d, today)}</h3>}
             {byDate[d].map((a) => {
               const petId = petOf(a, pets ?? []);
+              const pet = pets?.find((p) => p.id === petId);
               return (
               <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-white p-4 shadow-sm">
-                <div>
-                  <p className="font-display text-lg font-semibold">{a.appt_time.slice(0, 5)} — {a.pet_name}</p>
-                  <p className="text-sm text-ink/70">{a.owner_name}{a.phone && <> · <a className="underline" href={waLink(a.phone)}>{a.phone}</a></>}{a.service ? ` · ${a.service}` : ''}</p>
+                <div className="min-w-0 grow basis-full break-words sm:basis-0">
+                  <p className="font-display text-lg font-semibold">{a.appt_time.slice(0, 5)} — {a.owner_name}</p>
+                  <p className="text-sm text-ink/70"><b className="font-semibold text-ink">{a.pet_name}</b>{a.phone && <> · <a className="underline" href={waLink(a.phone)}>{a.phone}</a></>}{a.service ? ` · ${a.service}` : ''}</p>
                   {STATUS[a.status] && <p className="text-sm font-semibold text-amber-700">{STATUS[a.status]}</p>}
                   {a.status === 'confirmed' && (
                     <p className="text-sm">
@@ -179,12 +181,13 @@ export default function Calendario() {
                   )}
                   {petId && visited.has(`${petId}|${a.appt_date}`) && <p className="mt-1 flex w-fit items-center gap-1.5 rounded-full bg-green-100 px-2.5 py-0.5 text-sm font-semibold text-green-800">Visita cargada<Icon name="done" className="h-4 w-4" /></p>}
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+                {pet && <PetBadge behavior={pet.behavior} size={pet.size} />}
                 {(petId || pets) && (
                   <button type="button" onPointerDown={() => petId && preload(petUrl(petId))} onClick={() => (petId ? router.push(`/fichas/${petId}`) : setLinking(a))}
                     className="inline-flex items-center gap-1.5 rounded-lg border-2 border-transparent bg-rose-soft px-3 py-1.5 text-sm font-semibold transition hover:bg-rose/30"><Icon name="paw" className="h-4 w-4" />{petId ? 'Ver ficha' : 'Buscar ficha'}</button>
                 )}
-                {a.appt_date >= today && <button onClick={async () => { if (await ask({ title: `¿Cancelar el turno de ${a.pet_name}?`, text: `Es el ${fmt(a.appt_date)} a las ${a.appt_time.slice(0, 5)}.`, yes: 'Sí, cancelar' })) cancel(a); }}
+                {a.appt_date >= today && <button onClick={async () => { if (await ask({ title: `¿Cancelar el turno de ${a.owner_name}?`, text: `Es para ${a.pet_name}, el ${fmt(a.appt_date)} a las ${a.appt_time.slice(0, 5)}.`, yes: 'Sí, cancelar' })) cancel(a); }}
                   className="rounded-lg border-2 border-red-300 px-3 py-1.5 text-sm font-semibold text-red-700">Cancelar</button>}
                 </div>
               </div>
@@ -212,7 +215,7 @@ export default function Calendario() {
       <StatusImageMaker />
       {confirmDialog}
       {depositOf && (
-        <DepositDialog petName={depositOf.pet_name} amount={depositOf.paid_at ? Number(depositOf.deposit_amount) : null}
+        <DepositDialog name={`${depositOf.owner_name} (${depositOf.pet_name})`} amount={depositOf.paid_at ? Number(depositOf.deposit_amount) : null}
           onClose={() => setDepositOf(null)} onSave={(amount) => saveDeposit(depositOf, amount)} />
       )}
 

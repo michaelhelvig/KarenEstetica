@@ -5,7 +5,7 @@ import { api, btnGhost, btnPrimary, digits, fmt, input, label, thousands, todayA
 import DateField from './DateField';
 import type { DayInfo } from './MonthCalendar';
 import TimeField from './TimeField';
-import type { Appt, PetSummary } from '@/lib/pets';
+import { norm, type Appt, type PetSummary } from '@/lib/pets';
 
 export type Slot = { time: string; end: string };
 const mins = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
@@ -39,8 +39,9 @@ export default function ManualBooking({ initialDate, services, schedule, byDate,
     closed: info.blocked.has(date),
   };
 
-  const q = petName.trim().toLowerCase();
-  const matches = q && !petId ? pets.filter((p) => p.name.toLowerCase().includes(q)).slice(0, 4) : [];
+  // Sugiere fichas con lo que se va escribiendo del dueño, del perrito o de los dos.
+  const matches = (ownerName.trim() || petName.trim()) && !petId
+    ? pets.filter((p) => norm(p.owner_name ?? '').includes(norm(ownerName)) && norm(p.name).includes(norm(petName))).slice(0, 6) : [];
   const inSlot = (t: string, s?: Slot) => !!s && t >= s.time && t < s.end;
   const takenIn = (s: Slot) => day.taken.filter((x) => inSlot(x.time, s));
   const noGrid = day.closed || day.slots.length === 0;
@@ -72,23 +73,28 @@ export default function ManualBooking({ initialDate, services, schedule, byDate,
         </div>
 
         <div>
-          <label className={label} htmlFor="mb-pet">Nombre del perrito</label>
-          <input id="mb-pet" required maxLength={60} autoComplete="off" value={petName} onChange={(e) => { setPetName(e.target.value); setPetId(null); }} className={field} />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className={label} htmlFor="mb-owner">Nombre del dueño</label>
+              {/* Cambiar el nombre desvincula la ficha elegida, salvo que se esté completando el de una ficha sin dueño. */}
+              <input id="mb-owner" required maxLength={80} autoComplete="off" value={ownerName} onChange={(e) => { setOwnerName(e.target.value); if (pets.find((p) => p.id === petId)?.owner_name) setPetId(null); }} className={field} />
+            </div>
+            <div>
+              <label className={label} htmlFor="mb-pet">Nombre del perrito</label>
+              <input id="mb-pet" required maxLength={60} autoComplete="off" value={petName} onChange={(e) => { setPetName(e.target.value); setPetId(null); }} className={field} />
+            </div>
+          </div>
           {matches.length > 0 && (
             <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
               <span className="text-ink/60">Usar ficha:</span>
               {matches.map((p) => (
                 <button key={p.id} type="button" onClick={() => { setPetName(p.name); setOwnerName(p.owner_name ?? ''); setPhone(p.phone ?? ''); setPetId(p.id); }}
-                  className="rounded-full bg-rose-soft px-3 py-1.5 font-semibold">{p.name}{p.owner_name ? ` · ${p.owner_name}` : ''}</button>
+                  className="rounded-full bg-rose-soft px-3 py-1.5 font-semibold">{p.owner_name ? `${p.owner_name} · ` : ''}{p.name}</button>
               ))}
             </div>
           )}
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label className={label} htmlFor="mb-owner">Nombre del dueño</label>
-            <input id="mb-owner" required maxLength={80} autoComplete="off" value={ownerName} onChange={(e) => setOwnerName(e.target.value)} className={field} />
-          </div>
           <div>
             <label className={label} htmlFor="mb-phone">Celular <span className="font-normal text-ink/60">(opcional)</span></label>
             <input id="mb-phone" type="tel" autoComplete="off" maxLength={20} value={phone} onChange={(e) => setPhone(e.target.value)} className={field} />
@@ -114,7 +120,7 @@ export default function ManualBooking({ initialDate, services, schedule, byDate,
               {day.slots.map((s) => {
                 const t = s.time, who = takenIn(s), full = who.length > 1; // entran dos por horario
                 return (
-                  <button key={t} type="button" disabled={full} aria-pressed={time === t} title={who.length ? `Agendado: ${who.map((x) => x.pet).join(' y ')}` : undefined} onClick={() => setTime(t)}
+                  <button key={t} type="button" disabled={full} aria-pressed={time === t} title={who.length ? `Agendado: ${who.map((x) => `${x.owner} (${x.pet})`).join(' y ')}` : undefined} onClick={() => setTime(t)}
                     className={`rounded-xl border-2 py-2.5 font-semibold transition ${time === t ? 'border-rose bg-rose text-white' : full ? 'border-transparent bg-ink/5 text-ink/40' : who.length ? 'border-yellow-200 bg-yellow-200 hover:border-rose' : 'border-rose/30 hover:border-rose'}`}>
                     <span className={`block leading-tight ${full ? 'line-through' : ''}`}>{t}</span>{who.length > 0 && <span className="block text-[11px] font-semibold leading-tight">{full ? 'Lleno' : '1 turno'}</span>}
                   </button>
@@ -123,8 +129,8 @@ export default function ManualBooking({ initialDate, services, schedule, byDate,
             </div>
           )}
           {showCustom && <TimeField label="Hora del turno" value={time} onChange={setTime} />}
-          {first && <p className="mt-2 text-sm font-semibold text-amber-700">A esa hora ya está {first.pet}, de {first.owner}. Este sería el segundo turno.</p>}
-          {clash && <p className="mt-2 text-sm font-semibold text-amber-700">Se superpone con el turno de {clash.pet} ({clash.time}).</p>}
+          {first && <p className="mt-2 text-sm font-semibold text-amber-700">A esa hora ya está {first.owner}, con {first.pet}. Este sería el segundo turno.</p>}
+          {clash && <p className="mt-2 text-sm font-semibold text-amber-700">Se superpone con el turno de {clash.owner}, con {clash.pet} ({clash.time}).</p>}
           {!noGrid && (
             <button type="button" onClick={() => { setCustom((c) => !c); setTime(''); }} className="mt-2 block py-1 text-sm underline">
               {custom ? 'Ver los horarios habituales' : 'Poner otro horario'}

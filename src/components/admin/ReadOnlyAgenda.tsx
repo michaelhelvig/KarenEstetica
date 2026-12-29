@@ -25,8 +25,8 @@ export default function ReadOnlyAgenda() {
           <ul className="divide-y divide-ink/10 rounded-2xl bg-white px-4 shadow-sm">
             {list!.filter((a) => a.appt_date === d).map((a) => (
               <li key={a.id} className="py-3">
-                <p className="font-display text-lg font-semibold">{a.appt_time.slice(0, 5)} — {a.pet_name}</p>
-                <p className="text-sm text-ink/70">{a.owner_name}{a.phone && <> · <a className="underline" href={waLink(a.phone)}>{a.phone}</a></>}{a.service ? ` · ${a.service}` : ''}</p>
+                <p className="font-display text-lg font-semibold">{a.appt_time.slice(0, 5)} — {a.owner_name}</p>
+                <p className="text-sm text-ink/70"><b className="font-semibold text-ink">{a.pet_name}</b>{a.phone && <> · <a className="underline" href={waLink(a.phone)}>{a.phone}</a></>}{a.service ? ` · ${a.service}` : ''}</p>
               </li>
             ))}
           </ul>

@@ -20,11 +20,11 @@ begin
   end if;
 end $$;
 
--- ---------- 2) Comportamiento: +++, -++, +--, --- ----------
+-- ---------- 2) Comportamiento: +++, ++-, ++--, --+, --- ----------
 alter table public.pets drop constraint if exists pets_behavior_check;
-update public.pets set behavior = '-++' where behavior in ('++', '+');
-update public.pets set behavior = '+--' where behavior in ('-', '--');
-alter table public.pets add constraint pets_behavior_check check (behavior in ('+++', '-++', '+--', '---'));
+update public.pets set behavior = '++-' where behavior in ('++', '+', '-++');
+update public.pets set behavior = '--+' where behavior in ('-', '--', '+--');
+alter table public.pets add constraint pets_behavior_check check (behavior in ('+++', '++-', '++--', '--+', '---'));
 
 -- ---------- 3) Foto de cada visita ----------
 alter table public.pet_visits add column if not exists photo_path text; -- archivo dentro del bucket "pet-photos"

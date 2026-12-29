@@ -89,8 +89,8 @@ export default function Ficha() {
     ))],
     ['Dirección', pet.address],
     ['Valor de traslado', pet.transfer_fee != null && money(pet.transfer_fee)],
-    ['Raza', pet.breed],
     ['Tamaño', pet.size],
+    ['Raza', pet.breed],
     ['Comportamiento', pet.behavior && <Behavior value={pet.behavior} />],
   ];
 

@@ -56,7 +56,8 @@ export default function Calendario() {
   useEffect(() => { window.history.replaceState(null, '', sel ? `/?dia=${sel}` : '/'); }, [sel]);
   const ready = !!main;
   useEffect(() => { if (ready && scrollToDay.current) { scrollToDay.current = false; dayList.current?.scrollIntoView(); } }, [ready, sel]);
-  useEffect(() => { api<{ pets: PetSummary[] }>(PETS_URL).then((r) => (r.data ? setPets(r.data.pets) : setError(r.error))); }, []);
+  const loadPets = useCallback(() => api<{ pets: PetSummary[] }>(PETS_URL).then((r) => (r.data ? setPets(r.data.pets) : setError(r.error))), []);
+  useEffect(() => { loadPets(); }, [loadPets]);
 
   const load = useCallback(async () => {
     const v = version.current;
@@ -222,12 +223,12 @@ export default function Calendario() {
       {linking && <PetLinkDialog appt={linking} pets={pets ?? []} onClose={() => setLinking(null)} onLinked={(id) => router.push(`/fichas/${id}`)} />}
 
       {booking && (
-        <ManualBooking initialDate={sel && sel >= today ? sel : today} services={services} schedule={schedule} byDate={byDate} pets={pets ?? []} info={info} off={off} onClose={() => setBooking(false)}
-          onSaved={(a) => {
-            setBooking(false); setSel(a.appt_date); setYm(a.appt_date.slice(0, 7));
+        <ManualBooking initialDate={sel && sel >= today ? sel : today} services={services} schedule={schedule} byDate={byDate} pets={pets} info={info} off={off} onClose={() => setBooking(false)}
+          onSaved={(a, warning) => {
+            setBooking(false); setError(warning ?? ''); setSel(a.appt_date); setYm(a.appt_date.slice(0, 7));
             version.current++;
             setMain((m) => m && { ...m, appointments: [...m.appointments, a].sort((x, y) => (x.appt_date + x.appt_time).localeCompare(y.appt_date + y.appt_time)) });
-            load();
+            load(); loadPets(); // la ficha nueva, o con datos nuevos
           }} />
       )}
     </div>

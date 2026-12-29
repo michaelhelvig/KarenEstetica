@@ -3,8 +3,8 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import Icon from '@/components/Icon';
 import { btnGhost } from '@/lib/adminUi';
 
-/** `warning`: lo muestra como advertencia, con ícono y el texto en rojo. */
-type Question = { title: string; text?: ReactNode; yes: string; no?: string; warning?: boolean };
+/** `warning`: lo muestra como advertencia, con ícono y el texto en rojo. `safe`: no borra nada, así que el botón de aceptar no va en rojo. */
+type Question = { title: string; text?: ReactNode; yes: string; no?: string; warning?: boolean; safe?: boolean };
 
 /**
  * Cartel de confirmación del panel, en reemplazo del confirm() del navegador.
@@ -48,7 +48,7 @@ function ConfirmDialog({ q, onAnswer }: { q: Question; onAnswer: (ok: boolean) =
         <div className="grid grid-cols-2 gap-3">
           <button ref={no} type="button" onClick={() => dialog.current?.close()} className={`${btnGhost} min-h-12`}>{q.no ?? 'No'}</button>
           <button type="button" onClick={() => { accepted.current = true; dialog.current?.close(); }}
-            className="min-h-12 rounded-xl bg-red-600 px-4 py-2 font-semibold text-white transition hover:bg-red-700">{q.yes}</button>
+            className={`min-h-12 rounded-xl px-4 py-2 font-semibold text-white transition ${q.safe ? 'bg-rose hover:bg-rose-dark' : 'bg-red-600 hover:bg-red-700'}`}>{q.yes}</button>
         </div>
       </div>
     </dialog>

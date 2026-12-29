@@ -208,8 +208,8 @@ export default function Calendario() {
         </div>
       </section>
 
-      <StatusImageMaker />
       <AgendaMessage byDate={byDate} pets={pets} today={today} info={info} off={off} />
+      <StatusImageMaker />
       {confirmDialog}
       {depositOf && (
         <DepositDialog petName={depositOf.pet_name} amount={depositOf.paid_at ? Number(depositOf.deposit_amount) : null}

@@ -13,7 +13,7 @@ const tail = (p: string) => p.replace(/\D/g, '').slice(-8);
 const sameOwner = (a: Appt, b: Appt) => norm(a.owner_name) === norm(b.owner_name) && (!a.phone || !b.phone || tail(a.phone) === tail(b.phone));
 
 /**
- * Los turnos de un día como texto, para mandar por WhatsApp: hora, dirección (si está en la ficha), dueño y perritos.
+ * Los turnos de un día como texto, para el grupo del negocio: hora, dirección para el traslado (si está en la ficha), dueño y perritos.
  * "•" antes del dueño: es la primera vez, ninguno de sus perritos tiene visitas anteriores a ese día.
  */
 export function agendaMessage(date: string, appts: Appt[], pets: PetSummary[]) {

@@ -209,7 +209,7 @@ export default function Calendario() {
       </section>
 
       <StatusImageMaker />
-      <AgendaMessage key={sel} byDate={byDate} pets={pets} today={today} initialDate={sel && sel >= today ? sel : null} info={info} off={off} />
+      <AgendaMessage byDate={byDate} pets={pets} today={today} info={info} off={off} />
       {confirmDialog}
       {depositOf && (
         <DepositDialog petName={depositOf.pet_name} amount={depositOf.paid_at ? Number(depositOf.deposit_amount) : null}

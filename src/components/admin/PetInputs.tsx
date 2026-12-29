@@ -65,7 +65,7 @@ export default function PetInputs({ value: f, onChange, booking, children }: {
           </div>
         </div>
         <fieldset className={booking ? 'sm:col-span-2' : undefined}>
-          <legend className={label}>Tamaño</legend>
+          <legend className={label}>Tamaño <span className="font-normal text-ink/60">(opcional)</span></legend>
           <div className="grid grid-cols-6 gap-2">
             {SIZES.map((s, i) => (
               <button key={s} type="button" aria-pressed={f.size === s} onClick={() => onChange({ size: f.size === s ? '' : s })}
@@ -81,7 +81,7 @@ export default function PetInputs({ value: f, onChange, booking, children }: {
       </div>
 
       <fieldset>
-        <legend className={label}>Comportamiento</legend>
+        <legend className={label}>Comportamiento <span className="font-normal text-ink/60">(opcional)</span></legend>
         <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
           {BEHAVIORS.map((b) => (
             <button key={b.value} type="button" aria-pressed={f.behavior === b.value} aria-label={b.label} onClick={() => onChange({ behavior: f.behavior === b.value ? '' : b.value })}

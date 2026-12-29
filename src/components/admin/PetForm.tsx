@@ -102,10 +102,10 @@ export default function PetForm({ pet, onSaved, onCancel }: { pet?: Pet; onSaved
         </div>
         <fieldset>
           <legend className={label}>Tamaño</legend>
-          <div className="grid grid-cols-2 gap-2">
-            {SIZES.map((s) => (
+          <div className="grid grid-cols-6 gap-2">
+            {SIZES.map((s, i) => (
               <button key={s} type="button" aria-pressed={f.size === s} onClick={() => setF((x) => ({ ...x, size: x.size === s ? '' : s }))}
-                className={`rounded-xl border-2 px-1 py-2.5 text-sm font-semibold transition ${f.size === s ? 'border-rose bg-rose text-white' : 'border-ink/10 hover:border-rose'}`}>{s}</button>
+                className={`${i < 3 ? 'col-span-2' : 'col-span-3'} rounded-xl border-2 px-1 py-2.5 text-sm font-semibold transition ${f.size === s ? 'border-rose bg-rose text-white' : 'border-ink/10 hover:border-rose'}`}>{s}</button>
             ))}
           </div>
           {f.size && !SIZES.includes(f.size) && <p className="mt-2 text-sm text-ink/70">Hasta ahora tenía “{f.size}”. Elegí el tamaño nuevo.</p>}

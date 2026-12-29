@@ -1,6 +1,6 @@
 import { isDate } from './dates';
 
-export const SIZES = ['Mini', 'Pequeño/Mediano', 'Mediano/Grande', 'Grande'];
+export const SIZES = ['Mini', 'Pequeño', 'Mediano', 'Mediano/Grande', 'Grande'];
 
 export const BEHAVIORS = [
   { value: '+++', label: 'Excelente' },

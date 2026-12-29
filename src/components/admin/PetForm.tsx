@@ -79,21 +79,21 @@ export default function PetForm({ pet, onSaved, onCancel }: { pet?: Pet; onSaved
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <label className={label} htmlFor="p-name">Nombre del perrito</label>
-          <input id="p-name" required maxLength={60} autoComplete="off" value={f.name} onChange={set('name')} className={field} />
-        </div>
-        <div>
           <label className={label} htmlFor="p-owner">Nombre del dueño</label>
           <input id="p-owner" maxLength={80} autoComplete="off" value={f.owner_name} onChange={set('owner_name')} className={field} />
+        </div>
+        <div>
+          <label className={label} htmlFor="p-name">Nombre del perrito</label>
+          <input id="p-name" required maxLength={60} autoComplete="off" value={f.name} onChange={set('name')} className={field} />
         </div>
         <div>
           <label className={label} htmlFor="p-phone">Celular</label>
           <input id="p-phone" type="tel" maxLength={30} autoComplete="off" value={f.phone} onChange={set('phone')} className={field} />
           {extras.map((x, i) => (
-            <div key={i} role="group" aria-label={`Número extra ${i + 1}`} className="mt-2 grid grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_auto] gap-2">
-              <input type="tel" autoFocus={!x.phone && !x.name} maxLength={30} autoComplete="off" aria-label="Número" placeholder="Número" value={x.phone} onChange={(e) => setExtra(i, { phone: e.target.value })} className={`${field} !px-2.5`} />
-              <input maxLength={40} autoComplete="off" aria-label="De quién es" placeholder="Ej.: Mamá" value={x.name} onChange={(e) => setExtra(i, { name: e.target.value })} className={`${field} !px-2.5`} />
-              <button type="button" aria-label={`Quitar número${x.name ? ` de ${x.name}` : ''}`} onClick={() => setExtras((l) => l.filter((_, k) => k !== i))} className="-mr-2 grid h-11 w-9 place-items-center rounded-xl text-ink/60"><Icon name="close" /></button>
+            <div key={i} role="group" aria-label={`Número extra ${i + 1}`} className="mt-2 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-1.5">
+              <input type="tel" autoFocus={!x.phone && !x.name} maxLength={30} autoComplete="off" aria-label="Número" placeholder="Número" value={x.phone} onChange={(e) => setExtra(i, { phone: e.target.value })} className={`${field} !px-2`} />
+              <input maxLength={40} autoComplete="off" aria-label="De quién es" placeholder="Ej.: Mamá" value={x.name} onChange={(e) => setExtra(i, { name: e.target.value })} className={`${field} !px-2`} />
+              <button type="button" aria-label={`Quitar número${x.name ? ` de ${x.name}` : ''}`} onClick={() => setExtras((l) => l.filter((_, k) => k !== i))} className="-mr-2 grid h-11 w-8 place-items-center rounded-xl text-ink/60"><Icon name="close" /></button>
             </div>
           ))}
           {extras.length < MAX_EXTRA_PHONES && (

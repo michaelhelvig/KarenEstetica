@@ -14,7 +14,10 @@ export default function Fichas() {
     api<{ pets: PetSummary[] }>(PETS_URL).then((r) => (r.data ? setPets(r.data.pets) : setError(r.error)));
   }, []);
 
-  const shown = pets?.filter((p) => norm(`${p.name} ${p.owner_name ?? ''}`).includes(norm(q.trim())));
+  // Karen se maneja por el dueño: es el nombre principal y el que ordena la lista. Sin dueño cargado, va el del perrito.
+  const title = (p: PetSummary) => p.owner_name || p.name;
+  const shown = pets?.filter((p) => norm(`${p.name} ${p.owner_name ?? ''}`).includes(norm(q.trim())))
+    .sort((a, b) => title(a).localeCompare(title(b), 'es') || a.name.localeCompare(b.name, 'es'));
 
   return (
     <div className="space-y-6">
@@ -28,7 +31,7 @@ export default function Fichas() {
       {pets?.length === 0 && <p className="text-ink/70">Todavía no hay fichas. Creá la primera con “Nueva mascota”.</p>}
 
       {!!pets?.length && (
-        <input type="search" aria-label="Buscar ficha" placeholder="Buscar por perrito o dueño" value={q} onChange={(e) => setQ(e.target.value)} className={`${input} w-full sm:max-w-sm`} />
+        <input type="search" aria-label="Buscar ficha" placeholder="Buscar por dueño o perrito" value={q} onChange={(e) => setQ(e.target.value)} className={`${input} w-full sm:max-w-sm`} />
       )}
       {!!pets?.length && shown?.length === 0 && <p className="text-ink/70">No hay fichas que coincidan con “{q}”.</p>}
 
@@ -43,8 +46,8 @@ export default function Fichas() {
                   {src ? <img src={src} alt="" loading="lazy" className="h-full w-full object-cover" /> : <Icon name="paw" className="h-1/2 w-1/2 text-rose/70" />}
                 </span>
                 <span className="block px-3 py-2.5">
-                  <span className="block truncate font-display text-lg font-semibold leading-tight">{p.name}</span>
-                  {p.owner_name && <span className="block truncate text-sm text-ink/70">{p.owner_name}</span>}
+                  <span className="block truncate font-display text-lg font-semibold leading-tight">{title(p)}</span>
+                  {p.owner_name && <span className="block truncate text-sm text-ink/70">{p.name}</span>}
                 </span>
               </Link>
             </li>

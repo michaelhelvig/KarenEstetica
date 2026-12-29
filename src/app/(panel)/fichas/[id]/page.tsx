@@ -81,7 +81,7 @@ export default function Ficha() {
 
   const phones = [...(pet.phone ? [{ phone: pet.phone, name: '' }] : []), ...pet.extra_phones];
   const rows: [string, React.ReactNode][] = [
-    ['Dueño', pet.owner_name],
+    pet.owner_name ? ['Perrito', pet.name] : ['Dueño', null], // el dueño es el título; si no está cargado, va el perrito
     ['Celular', phones.length > 0 && phones.map((x, i) => (
       <span key={i} className={i ? 'mt-1.5 block text-sm' : 'block'}>
         <a className="underline" href={waLink(x.phone)} target="_blank" rel="noopener noreferrer">{x.phone}</a>{x.name && <span className="font-normal text-ink/70"> ({x.name})</span>}
@@ -104,7 +104,7 @@ export default function Ficha() {
           {photo ? <img src={photo} alt={`Foto de ${pet.name}`} className="h-full w-full object-cover" /> : <Icon name="paw" className="h-1/2 w-1/2 text-rose/70" />}
         </div>
         <div className="min-w-0 flex-1 space-y-4 p-5 sm:p-6">
-          <h1 className="break-words font-display text-3xl font-extrabold leading-tight">{pet.name}</h1>
+          <h1 className="break-words font-display text-3xl font-extrabold leading-tight">{pet.owner_name || pet.name}</h1>
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2.5 sm:gap-x-5">
             {rows.map(([k, v]) => (
               <div key={k} className="contents">

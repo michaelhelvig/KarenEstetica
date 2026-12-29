@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Icon from '@/components/Icon';
 import { api, btnGhost, btnPrimary, digits, input, label, thousands } from '@/lib/adminUi';
-import { BEHAVIORS, photoUrl, SIZES, type Pet } from '@/lib/pets';
+import { BEHAVIORS, MAX_EXTRA_PHONES, photoUrl, SIZES, type ExtraPhone, type Pet } from '@/lib/pets';
 import { behaviorTone, minus } from './Behavior';
 import Cropper from './Cropper';
 
@@ -14,6 +14,8 @@ export default function PetForm({ pet, onSaved, onCancel }: { pet?: Pet; onSaved
     name: pet?.name ?? '', owner_name: pet?.owner_name ?? '', phone: pet?.phone ?? '', address: pet?.address ?? '',
     fee: pet?.transfer_fee != null ? String(Math.round(pet.transfer_fee)) : '', size: pet?.size ?? '', breed: pet?.breed ?? '', behavior: pet?.behavior ?? '',
   });
+  const [extras, setExtras] = useState<ExtraPhone[]>(pet?.extra_phones ?? []); // números además del principal
+  const setExtra = (i: number, change: Partial<ExtraPhone>) => setExtras((l) => l.map((x, k) => (k === i ? { ...x, ...change } : x)));
   const [photo, setPhoto] = useState<Blob | null>(null); // foto nueva, todavía sin subir
   const [preview, setPreview] = useState<string | null>(pet ? photoUrl(pet) : null);
   const [source, setSource] = useState<string | null>(preview); // foto completa, para poder volver a encuadrarla
@@ -43,7 +45,7 @@ export default function PetForm({ pet, onSaved, onCancel }: { pet?: Pet; onSaved
   async function save(e: React.FormEvent) {
     e.preventDefault(); setError(''); setBusy(true);
     const { fee, ...rest } = f;
-    const body = { ...rest, transfer_fee: fee ? Number(fee) : null };
+    const body = { ...rest, extra_phones: extras, transfer_fee: fee ? Number(fee) : null };
     const id = savedId.current;
     const r = id ? await api<{ id: string }>(`/api/admin/pets/${id}`, 'PATCH', body) : await api<{ id: string }>('/api/admin/pets', 'POST', body);
     if (r.error !== null) { setBusy(false); return setError(r.error); }
@@ -87,6 +89,16 @@ export default function PetForm({ pet, onSaved, onCancel }: { pet?: Pet; onSaved
         <div>
           <label className={label} htmlFor="p-phone">Celular</label>
           <input id="p-phone" type="tel" maxLength={30} autoComplete="off" value={f.phone} onChange={set('phone')} className={field} />
+          {extras.map((x, i) => (
+            <div key={i} role="group" aria-label={`Número extra ${i + 1}`} className="mt-2 grid grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_auto] gap-2">
+              <input type="tel" autoFocus={!x.phone && !x.name} maxLength={30} autoComplete="off" aria-label="Número" placeholder="Número" value={x.phone} onChange={(e) => setExtra(i, { phone: e.target.value })} className={`${field} !px-2.5`} />
+              <input maxLength={40} autoComplete="off" aria-label="De quién es" placeholder="Ej.: Mamá" value={x.name} onChange={(e) => setExtra(i, { name: e.target.value })} className={`${field} !px-2.5`} />
+              <button type="button" aria-label={`Quitar número${x.name ? ` de ${x.name}` : ''}`} onClick={() => setExtras((l) => l.filter((_, k) => k !== i))} className="-mr-2 grid h-11 w-9 place-items-center rounded-xl text-ink/60"><Icon name="close" /></button>
+            </div>
+          ))}
+          {extras.length < MAX_EXTRA_PHONES && (
+            <button type="button" onClick={() => setExtras((l) => [...l, { phone: '', name: '' }])} className="mt-1 py-2 text-sm font-semibold text-rose-dark underline">+ Agregar otro número</button>
+          )}
         </div>
         <div>
           <label className={label} htmlFor="p-address">Dirección <span className="font-normal text-ink/60">(opcional)</span></label>

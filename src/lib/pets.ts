@@ -9,13 +9,17 @@ export const BEHAVIORS = [
   { value: '---', label: 'Muy malo' },
 ];
 
+/** Otro número de la ficha, además del principal, y de quién es ("Mamá"). */
+export type ExtraPhone = { phone: string; name: string };
+export const MAX_EXTRA_PHONES = 10;
+
 export type PetFields = {
   name: string; owner_name: string | null; phone: string | null; address: string | null;
-  transfer_fee: number | null; size: string | null; behavior: string | null; breed: string | null;
+  transfer_fee: number | null; size: string | null; behavior: string | null; breed: string | null; extra_phones: ExtraPhone[];
 };
 export type Pet = PetFields & { id: string; photo_path: string | null };
 /** `first_visit`: fecha de su primera visita, o null si todavía no tiene ninguna. */
-export type PetSummary = Pick<Pet, 'id' | 'name' | 'owner_name' | 'phone' | 'photo_path' | 'address'> & { first_visit: string | null };
+export type PetSummary = Pick<Pet, 'id' | 'name' | 'owner_name' | 'phone' | 'photo_path' | 'address' | 'extra_phones'> & { first_visit: string | null };
 export type Appt = {
   id: string; pet_name: string; owner_name: string; phone: string; service: string | null; appt_date: string; appt_time: string;
   status: string; deposit_amount: number; paid_at: string | null; mp_payment_id: string | null; pet_id: string | null;
@@ -33,14 +37,14 @@ export const visitThumbUrl = (v: Visit) => (v.photo_path ? `/api/admin/photo/${v
 export const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
 /**
- * Ficha de un turno: la vinculada o, si no tiene, la única con el mismo nombre de perrito y el mismo celular o dueño.
+ * Ficha de un turno: la vinculada o, si no tiene, la única con el mismo nombre de perrito y el mismo celular (el principal o uno extra) o dueño.
  * Ante la duda (dos "Luna", o sólo coincide el nombre) devuelve null para que se elija a mano.
  */
 export function petOf(a: { pet_id: string | null; pet_name: string; owner_name: string; phone: string }, pets: PetSummary[]) {
   if (a.pet_id) return a.pet_id;
   const tail = (p: string | null) => (p ?? '').replace(/\D/g, '').slice(-8);
   const same = pets.filter((p) => norm(p.name) === norm(a.pet_name)
-    && ((tail(p.phone).length === 8 && tail(p.phone) === tail(a.phone)) || (!!p.owner_name && norm(p.owner_name) === norm(a.owner_name))));
+    && ((tail(a.phone).length === 8 && [p.phone, ...p.extra_phones.map((x) => x.phone)].some((n) => tail(n) === tail(a.phone))) || (!!p.owner_name && norm(p.owner_name) === norm(a.owner_name))));
   return same.length === 1 ? same[0].id : null;
 }
 
@@ -65,9 +69,14 @@ export function parsePet(b: Record<string, unknown> | null): { fields: PetFields
   if (fee !== null && toAmount(fee) === null) return { error: 'El valor de traslado no es válido.' };
   const behavior = text('behavior', 3);
   if (behavior && !BEHAVIORS.some((x) => x.value === behavior)) return { error: 'El comportamiento no es válido.' };
+  const extra_phones: ExtraPhone[] = (Array.isArray(b?.extra_phones) ? b.extra_phones : []).slice(0, MAX_EXTRA_PHONES)
+    .map((x) => ({ phone: String(x?.phone ?? '').trim().slice(0, 30), name: String(x?.name ?? '').trim().slice(0, 40) }))
+    .filter((x) => x.phone || x.name); // los que quedaron vacíos no se guardan
+  const missing = extra_phones.find((x) => !x.phone);
+  if (missing) return { error: `Completá el número de ${missing.name}, o quitalo.` };
   return {
     fields: {
-      name, behavior, owner_name: text('owner_name', 80), phone: text('phone', 30), address: text('address', 200),
+      name, behavior, extra_phones, owner_name: text('owner_name', 80), phone: text('phone', 30), address: text('address', 200),
       size: text('size', 30), breed: text('breed', 60), transfer_fee: toAmount(fee),
     },
   };

@@ -79,9 +79,14 @@ export default function Ficha() {
     show(r.data.photo_path, (l) => l);
   }
 
+  const phones = [...(pet.phone ? [{ phone: pet.phone, name: '' }] : []), ...pet.extra_phones];
   const rows: [string, React.ReactNode][] = [
     ['Dueño', pet.owner_name],
-    ['Celular', pet.phone && <a className="underline" href={waLink(pet.phone)} target="_blank" rel="noopener noreferrer">{pet.phone}</a>],
+    ['Celular', phones.length > 0 && phones.map((x, i) => (
+      <span key={i} className={i ? 'mt-1.5 block text-sm' : 'block'}>
+        <a className="underline" href={waLink(x.phone)} target="_blank" rel="noopener noreferrer">{x.phone}</a>{x.name && <span className="font-normal text-ink/70"> ({x.name})</span>}
+      </span>
+    ))],
     ['Dirección', pet.address],
     ['Valor de traslado', pet.transfer_fee != null && money(pet.transfer_fee)],
     ['Raza', pet.breed],
@@ -100,11 +105,11 @@ export default function Ficha() {
         </div>
         <div className="min-w-0 flex-1 space-y-4 p-5 sm:p-6">
           <h1 className="break-words font-display text-3xl font-extrabold leading-tight">{pet.name}</h1>
-          <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-5 gap-y-2.5">
+          <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2.5 sm:gap-x-5">
             {rows.map(([k, v]) => (
               <div key={k} className="contents">
-                <dt className="text-sm text-ink/70">{k}</dt>
-                <dd className="break-words font-semibold">{v || <span className="font-normal text-ink/60">Sin cargar</span>}</dd>
+                <dt className={`text-sm text-ink/70 ${k === 'Celular' ? 'self-baseline' : ''}`}>{k}</dt>
+                <dd className={`break-words font-semibold ${k === 'Celular' ? 'self-baseline' : ''}`}>{v || <span className="font-normal text-ink/60">Sin cargar</span>}</dd>
               </div>
             ))}
           </dl>

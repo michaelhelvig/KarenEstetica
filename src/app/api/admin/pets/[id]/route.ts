@@ -15,7 +15,7 @@ export async function GET(_: Request, { params }: Ctx) {
   const { id } = await params;
   if (!isUuid(id)) return bad('No encontramos esa ficha.', 404);
   const [pet, visits] = await Promise.all([
-    db().from('pets').select('id,name,owner_name,phone,address,transfer_fee,size,breed,behavior,photo_path').eq('id', id).maybeSingle(),
+    db().from('pets').select('id,name,owner_name,phone,extra_phones,address,transfer_fee,size,breed,behavior,photo_path').eq('id', id).maybeSingle(),
     db().from('pet_visits').select('id,visit_date,amount,service,photo_path').eq('pet_id', id)
       .order('visit_date', { ascending: false }).order('created_at', { ascending: false }),
   ]);

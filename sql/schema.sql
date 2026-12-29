@@ -58,9 +58,7 @@ create table if not exists public.appointments (
   created_at       timestamptz not null default now()
 );
 
--- Evita doble reserva del mismo horario (sólo cuenta turnos vivos)
-create unique index if not exists appointments_slot_unique
-  on public.appointments (appt_date, appt_time) where status in ('pending','confirmed');
+-- El límite de turnos por horario (dos) está en raza_dos_turnos_abono15.sql
 create index if not exists appointments_date_idx   on public.appointments (appt_date);
 create index if not exists appointments_status_idx on public.appointments (status, expires_at);
 create index if not exists appointments_phone_idx  on public.appointments (phone) where status = 'pending';

@@ -1,6 +1,6 @@
 import { isDate } from './dates';
 
-export const SIZES = ['Chico', 'Mediano', 'Grande'];
+export const SIZES = ['Mini', 'Pequeño/Mediano', 'Mediano/Grande', 'Grande'];
 
 export const BEHAVIORS = [
   { value: '+++', label: 'Excelente' },
@@ -11,10 +11,11 @@ export const BEHAVIORS = [
 
 export type PetFields = {
   name: string; owner_name: string | null; phone: string | null; address: string | null;
-  transfer_fee: number | null; size: string | null; behavior: string | null;
+  transfer_fee: number | null; size: string | null; behavior: string | null; breed: string | null;
 };
 export type Pet = PetFields & { id: string; photo_path: string | null };
-export type PetSummary = Pick<Pet, 'id' | 'name' | 'owner_name' | 'phone' | 'photo_path'>;
+/** `first_visit`: fecha de su primera visita, o null si todavía no tiene ninguna. */
+export type PetSummary = Pick<Pet, 'id' | 'name' | 'owner_name' | 'phone' | 'photo_path' | 'address'> & { first_visit: string | null };
 export type Appt = {
   id: string; pet_name: string; owner_name: string; phone: string; service: string | null; appt_date: string; appt_time: string;
   status: string; deposit_amount: number; paid_at: string | null; mp_payment_id: string | null; pet_id: string | null;
@@ -67,7 +68,7 @@ export function parsePet(b: Record<string, unknown> | null): { fields: PetFields
   return {
     fields: {
       name, behavior, owner_name: text('owner_name', 80), phone: text('phone', 30), address: text('address', 200),
-      size: text('size', 30), transfer_fee: toAmount(fee),
+      size: text('size', 30), breed: text('breed', 60), transfer_fee: toAmount(fee),
     },
   };
 }

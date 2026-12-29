@@ -12,7 +12,7 @@ const field = `${input} w-full`;
 export default function PetForm({ pet, onSaved, onCancel }: { pet?: Pet; onSaved: (id: string) => void; onCancel: () => void }) {
   const [f, setF] = useState({
     name: pet?.name ?? '', owner_name: pet?.owner_name ?? '', phone: pet?.phone ?? '', address: pet?.address ?? '',
-    fee: pet?.transfer_fee != null ? String(Math.round(pet.transfer_fee)) : '', size: pet?.size ?? '', behavior: pet?.behavior ?? '',
+    fee: pet?.transfer_fee != null ? String(Math.round(pet.transfer_fee)) : '', size: pet?.size ?? '', breed: pet?.breed ?? '', behavior: pet?.behavior ?? '',
   });
   const [photo, setPhoto] = useState<Blob | null>(null); // foto nueva, todavía sin subir
   const [preview, setPreview] = useState<string | null>(pet ? photoUrl(pet) : null);
@@ -93,17 +93,22 @@ export default function PetForm({ pet, onSaved, onCancel }: { pet?: Pet; onSaved
           <input id="p-address" maxLength={200} autoComplete="off" value={f.address} onChange={set('address')} className={field} />
         </div>
         <div>
+          <label className={label} htmlFor="p-breed">Raza <span className="font-normal text-ink/60">(opcional)</span></label>
+          <input id="p-breed" maxLength={60} autoComplete="off" value={f.breed} onChange={set('breed')} className={field} />
+        </div>
+        <div>
           <label className={label} htmlFor="p-fee">Valor de traslado ($) <span className="font-normal text-ink/60">(opcional)</span></label>
           <input id="p-fee" inputMode="numeric" autoComplete="off" value={thousands(f.fee)} onChange={(e) => setF((x) => ({ ...x, fee: digits(e.target.value) }))} className={field} />
         </div>
         <fieldset>
           <legend className={label}>Tamaño</legend>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 gap-2">
             {SIZES.map((s) => (
               <button key={s} type="button" aria-pressed={f.size === s} onClick={() => setF((x) => ({ ...x, size: x.size === s ? '' : s }))}
-                className={`rounded-xl border-2 py-2 font-semibold transition ${f.size === s ? 'border-rose bg-rose text-white' : 'border-ink/10 hover:border-rose'}`}>{s}</button>
+                className={`rounded-xl border-2 px-1 py-2.5 text-sm font-semibold transition ${f.size === s ? 'border-rose bg-rose text-white' : 'border-ink/10 hover:border-rose'}`}>{s}</button>
             ))}
           </div>
+          {f.size && !SIZES.includes(f.size) && <p className="mt-2 text-sm text-ink/70">Hasta ahora tenía “{f.size}”. Elegí el tamaño nuevo.</p>}
         </fieldset>
       </div>
 

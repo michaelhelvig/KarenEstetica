@@ -3,12 +3,12 @@ import { db } from '@/lib/supabase';
 import { denied } from '@/lib/guard';
 import { APPT_FIELDS, expireStale, loadConfig } from '@/lib/availability';
 import { isTime, nowAR } from '@/lib/dates';
-import { isRealDate, isUuid, toAmount } from '@/lib/pets';
+import { isRealDate, isUuid, norm, toAmount } from '@/lib/pets';
 
 export const dynamic = 'force-dynamic';
 const bad = (error: string, status = 400) => NextResponse.json({ error }, { status });
 
-/** POST /api/admin/appointments -> turno agendado a mano por la dueña. Queda confirmado, con o sin seña. */
+/** POST /api/admin/appointments -> turno agendado a mano por la dueña. Queda confirmado, con o sin seña. Entran hasta dos por horario. */
 export async function POST(req: Request) {
   const no = await denied(); if (no) return no;
   const b = await req.json().catch(() => null);
@@ -26,16 +26,23 @@ export async function POST(req: Request) {
 
   try {
     const [config] = await Promise.all([loadConfig(), expireStale()]);
-    const { data, error } = await db().from('appointments').insert({
+    const add = (seat: number) => db().from('appointments').insert({
       pet_id: isUuid(b.petId) ? b.petId : null, pet_name: petName, owner_name: ownerName, phone, service: service || null,
       appt_date: date, appt_time: time, deposit_amount: deposit ?? config.deposit_amount,
-      status: 'confirmed', paid_at: deposit ? new Date().toISOString() : null,
+      status: 'confirmed', paid_at: deposit ? new Date().toISOString() : null, seat,
     }).select(APPT_FIELDS).single();
-    if (error?.code === '23505') return bad('Ya hay un turno en ese horario. Elegí otro.', 409);
+    let { data, error } = await add(1);
+    if (error?.code === '23505') { // el primer lugar está ocupado: va en el segundo, salvo que sea este mismo turno repetido (por ejemplo, un reintento sin señal)
+      const { data: there } = await db().from('appointments').select('pet_name,owner_name')
+        .eq('appt_date', date).eq('appt_time', time).in('status', ['pending', 'confirmed']);
+      if (there?.some((a) => norm(a.pet_name) === norm(petName) && norm(a.owner_name) === norm(ownerName))) return bad(`${petName} ya tiene turno en ese horario.`, 409);
+      ({ data, error } = await add(2));
+    }
+    if (error?.code === '23505') return bad('Ya hay dos turnos en ese horario. Elegí otro.', 409);
     if (error) throw error;
     return NextResponse.json({ appointment: data });
   } catch (e) {
-    console.error('[admin appointments]', e);
+    console.error('[admin appointments] ¿ejecutaste sql/raza_dos_turnos_abono15.sql?', e);
     return bad('No se pudo agendar el turno. Probá de nuevo.', 500);
   }
 }

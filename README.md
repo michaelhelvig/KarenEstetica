@@ -5,7 +5,7 @@ Next.js 16 (App Router) + Tailwind + Supabase (base, fotos y login). Deploy en V
 Es un sistema privado: lo único público es `/pago`, adonde vuelve Galiopay, y no muestra datos. El panel está en la raíz del dominio y, sin sesión, lleva a `/login`. `/admin`, la dirección anterior, redirige.
 
 ## Puesta en marcha
-1. **Base**: en Supabase > SQL Editor ejecutar en orden `sql/schema.sql`, `sql/fichas.sql`, `sql/resumen.sql`, `sql/turnos_fichas.sql`, `sql/abono.sql`, `sql/notificaciones.sql` y `sql/horarios_sabado.sql`.
+1. **Base**: en Supabase > SQL Editor ejecutar en orden `sql/schema.sql`, `sql/fichas.sql`, `sql/resumen.sql`, `sql/turnos_fichas.sql`, `sql/abono.sql`, `sql/notificaciones.sql`, `sql/horarios_sabado.sql` y `sql/raza_dos_turnos_abono15.sql`.
 2. **Variables**: `cp .env.example .env.local` y completarlas. En Vercel, las mismas en Settings > Environment Variables.
 3. `npm install` y `npm run dev` → http://localhost:3000
 4. **Cuenta**: con el email ya puesto en `ADMIN_EMAILS`, entrar y tocar *Crear cuenta*.
@@ -20,7 +20,9 @@ Es un sistema privado: lo único público es `/pago`, adonde vuelve Galiopay, y 
 ## Secciones
 - **Calendario** (`/`): calendario con historial, turnos, seña, días cerrados e imagen para estados.
   La seña cobrada se guarda en `deposit_amount` y `paid_at`; sin `paid_at` = sin seña.
-- **Fichas** (`/fichas`): datos, foto, comportamiento (+++, -++, +--, ---) y visitas con foto. La foto de la última visita pasa a ser la de perfil.
+  Entran hasta dos turnos por horario (`appointments.seat`, 1 o 2); con uno solo, la imagen para estados ya lo muestra ocupado.
+  *Copiar turnos* arma el mensaje para WhatsApp (`src/lib/agendaMessage.ts`): junta los perritos del mismo dueño y pone "•" si ninguno tiene visitas anteriores.
+- **Fichas** (`/fichas`): datos, raza, tamaño (opciones en `src/lib/pets.ts`), foto, comportamiento (+++, -++, +--, ---) y visitas con foto. La foto de la última visita pasa a ser la de perfil.
 - **Resumen** (`/resumen`): lo que facturó cada una por día y el total del mes. El equipo está en la tabla `workers`.
 - Para sumar otra: agregarla en `SECTIONS` (`src/components/admin/AdminShell.tsx`) y crear su carpeta en `src/app/(panel)`.
 

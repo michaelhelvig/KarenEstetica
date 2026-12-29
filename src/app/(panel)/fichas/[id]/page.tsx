@@ -84,6 +84,7 @@ export default function Ficha() {
     ['Celular', pet.phone && <a className="underline" href={waLink(pet.phone)} target="_blank" rel="noopener noreferrer">{pet.phone}</a>],
     ['Dirección', pet.address],
     ['Valor de traslado', pet.transfer_fee != null && money(pet.transfer_fee)],
+    ['Raza', pet.breed],
     ['Tamaño', pet.size],
     ['Comportamiento', pet.behavior && <Behavior value={pet.behavior} />],
   ];

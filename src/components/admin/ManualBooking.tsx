@@ -35,16 +35,17 @@ export default function ManualBooking({ initialDate, services, schedule, byDate,
   // Los horarios salen de lo que el calendario ya tiene cargado. Si justo se ocupó desde otro dispositivo, avisa al guardar.
   const day = {
     slots: schedule[new Date(`${date}T00:00:00Z`).getUTCDay()] ?? [],
-    taken: (byDate[date] ?? []).filter((a) => a.status !== 'refund_pending').map((a) => ({ time: a.appt_time.slice(0, 5), pet: a.pet_name })),
+    taken: (byDate[date] ?? []).filter((a) => a.status !== 'refund_pending').map((a) => ({ time: a.appt_time.slice(0, 5), pet: a.pet_name, owner: a.owner_name })),
     closed: info.blocked.has(date),
   };
 
   const q = petName.trim().toLowerCase();
   const matches = q && !petId ? pets.filter((p) => p.name.toLowerCase().includes(q)).slice(0, 4) : [];
   const inSlot = (t: string, s?: Slot) => !!s && t >= s.time && t < s.end;
-  const takenIn = (s: Slot) => day.taken.find((x) => inSlot(x.time, s));
+  const takenIn = (s: Slot) => day.taken.filter((x) => inSlot(x.time, s));
   const noGrid = day.closed || day.slots.length === 0;
   const showCustom = custom || noGrid;
+  const first = !showCustom && time ? takenIn(day.slots.find((s) => s.time === time)!)[0] : undefined; // con quién comparte el horario elegido
   // Con hora a mano se avisa si cae en el mismo turno que otro perrito, o a menos de media hora.
   const clash = showCustom && time
     ? day.taken.find((x) => inSlot(x.time, day.slots.find((s) => inSlot(time, s))) || Math.abs(mins(x.time) - mins(time)) < 30) : undefined;
@@ -111,15 +112,18 @@ export default function ManualBooking({ initialDate, services, schedule, byDate,
           {!showCustom && (
             <div className="grid grid-cols-4 gap-2">
               {day.slots.map((s) => {
-                const t = s.time, who = takenIn(s);
+                const t = s.time, who = takenIn(s), full = who.length > 1; // entran dos por horario
                 return (
-                  <button key={t} type="button" disabled={!!who} aria-pressed={time === t} title={who && `Ocupado: ${who.pet}`} onClick={() => setTime(t)}
-                    className={`rounded-xl border-2 py-2.5 font-semibold transition ${time === t ? 'border-rose bg-rose text-white' : who ? 'border-transparent bg-ink/5 text-ink/40 line-through' : 'border-rose/30 hover:border-rose'}`}>{t}</button>
+                  <button key={t} type="button" disabled={full} aria-pressed={time === t} title={who.length ? `Agendado: ${who.map((x) => x.pet).join(' y ')}` : undefined} onClick={() => setTime(t)}
+                    className={`rounded-xl border-2 py-2.5 font-semibold transition ${time === t ? 'border-rose bg-rose text-white' : full ? 'border-transparent bg-ink/5 text-ink/40' : who.length ? 'border-yellow-200 bg-yellow-200 hover:border-rose' : 'border-rose/30 hover:border-rose'}`}>
+                    <span className={`block leading-tight ${full ? 'line-through' : ''}`}>{t}</span>{who.length > 0 && <span className="block text-[11px] font-semibold leading-tight">{full ? 'Lleno' : '1 turno'}</span>}
+                  </button>
                 );
               })}
             </div>
           )}
           {showCustom && <TimeField label="Hora del turno" value={time} onChange={setTime} />}
+          {first && <p className="mt-2 text-sm font-semibold text-amber-700">A esa hora ya está {first.pet}, de {first.owner}. Este sería el segundo turno.</p>}
           {clash && <p className="mt-2 text-sm font-semibold text-amber-700">Se superpone con el turno de {clash.pet} ({clash.time}).</p>}
           {!noGrid && (
             <button type="button" onClick={() => { setCustom((c) => !c); setTime(''); }} className="mt-2 block py-1 text-sm underline">

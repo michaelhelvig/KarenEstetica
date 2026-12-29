@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Icon from '@/components/Icon';
 import { useRouter } from 'next/navigation';
+import AgendaMessage from '@/components/admin/AgendaMessage';
 import DateField from '@/components/admin/DateField';
 import DepositDialog from '@/components/admin/DepositDialog';
 import ManualBooking, { type Slot } from '@/components/admin/ManualBooking';
@@ -54,7 +55,7 @@ export default function Calendario() {
   useEffect(() => { window.history.replaceState(null, '', sel ? `/?dia=${sel}` : '/'); }, [sel]);
   const ready = !!main;
   useEffect(() => { if (ready && scrollToDay.current) { scrollToDay.current = false; dayList.current?.scrollIntoView(); } }, [ready, sel]);
-  useEffect(() => { api<{ pets: PetSummary[] }>(PETS_URL).then((r) => r.data && setPets(r.data.pets)); }, []);
+  useEffect(() => { api<{ pets: PetSummary[] }>(PETS_URL).then((r) => (r.data ? setPets(r.data.pets) : setError(r.error))); }, []);
 
   const load = useCallback(async () => {
     const v = version.current;
@@ -208,6 +209,7 @@ export default function Calendario() {
       </section>
 
       <StatusImageMaker />
+      <AgendaMessage key={sel} byDate={byDate} pets={pets} today={today} initialDate={sel && sel >= today ? sel : null} info={info} off={off} />
       {confirmDialog}
       {depositOf && (
         <DepositDialog petName={depositOf.pet_name} amount={depositOf.paid_at ? Number(depositOf.deposit_amount) : null}

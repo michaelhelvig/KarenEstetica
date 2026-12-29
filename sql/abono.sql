@@ -9,7 +9,7 @@ begin;
 create table if not exists public.subscription (
   id         int primary key default 1 check (id = 1),
   active     boolean not null default false,                       -- false = no avisa, no cobra y no bloquea
-  first_due  date not null default '2027-01-05'                    -- primer vencimiento; después, el mismo día de cada mes
+  first_due  date not null default '2027-01-15'                    -- primer vencimiento; después, el mismo día de cada mes
              check (extract(day from first_due) <= 28),
   amount     int not null default 20000 check (amount >= 100),     -- abono, en pesos
   fee        int not null default 968   check (fee >= 0),          -- comisiones que se suman al abono

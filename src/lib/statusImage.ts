@@ -135,6 +135,6 @@ export function drawStatusImage(canvas: HTMLCanvasElement, days: StatusDay[], o:
     ctx.textAlign = 'center';
     ctx.fillStyle = 'rgba(255,255,255,0.8)';
     ctx.font = `600 28px ${o.bodyFont}`;
-    ctx.fillText('Los horarios tachados ya están reservados', W / 2, y - CARD_GAP + 70);
+    ctx.fillText('Los horarios tachados no están disponibles', W / 2, y - CARD_GAP + 70);
   }
 }

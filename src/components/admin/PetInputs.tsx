@@ -1,7 +1,7 @@
 'use client';
 import { useId } from 'react';
 import Icon from '@/components/Icon';
-import { digits, input, label, thousands } from '@/lib/adminUi';
+import { decimal, digits, input, label, thousands } from '@/lib/adminUi';
 import { BEHAVIORS, MAX_EXTRA_PHONES, SIZES, type ExtraPhone, type PetFields } from '@/lib/pets';
 import { behaviorTone, minus } from './Behavior';
 
@@ -9,16 +9,16 @@ const field = `${input} w-full`;
 
 /** Los datos de una ficha mientras se escriben. */
 export type PetDraft = {
-  name: string; owner_name: string; phone: string; address: string; fee: string; size: string; breed: string; behavior: string;
+  name: string; owner_name: string; phone: string; address: string; fee: string; size: string; weight: string; breed: string; behavior: string;
   extra_phones: ExtraPhone[]; // números además del principal
 };
 export const draftOf = (pet?: PetFields): PetDraft => ({
   name: pet?.name ?? '', owner_name: pet?.owner_name ?? '', phone: pet?.phone ?? '', address: pet?.address ?? '',
-  fee: pet?.transfer_fee != null ? String(Math.round(pet.transfer_fee)) : '', size: pet?.size ?? '', breed: pet?.breed ?? '', behavior: pet?.behavior ?? '',
+  fee: pet?.transfer_fee != null ? String(Math.round(pet.transfer_fee)) : '', size: pet?.size ?? '', weight: pet?.weight != null ? String(pet.weight).replace('.', ',') : '', breed: pet?.breed ?? '', behavior: pet?.behavior ?? '',
   extra_phones: pet?.extra_phones ?? [],
 });
 /** Como los espera la API. */
-export const petBody = ({ fee, ...rest }: PetDraft) => ({ ...rest, transfer_fee: fee ? Number(fee) : null });
+export const petBody = ({ fee, weight, ...rest }: PetDraft) => ({ ...rest, transfer_fee: fee ? Number(fee) : null, weight: /\d/.test(weight) ? Number(weight.replace(',', '.')) : null });
 
 /** Todos los campos de una ficha menos la foto. Los comparten la ficha y "Agendar turno" (`booking`); `children` va debajo de los nombres. */
 export default function PetInputs({ value: f, onChange, booking, children }: {
@@ -74,9 +74,15 @@ export default function PetInputs({ value: f, onChange, booking, children }: {
           </div>
           {f.size && !SIZES.includes(f.size) && <p className="mt-2 text-sm text-ink/70">Hasta ahora tenía “{f.size}”. Elegí el tamaño nuevo.</p>}
         </fieldset>
-        <div className={booking ? 'sm:col-span-2' : undefined}>
-          <label className={label} htmlFor={`${id}-breed`}>Raza <span className="font-normal text-ink/60">(opcional)</span></label>
-          <input id={`${id}-breed`} maxLength={60} autoComplete="off" value={f.breed} onChange={set('breed')} className={field} />
+        <div className={booking ? 'contents' : 'space-y-4'}>
+          <div>
+            <label className={label} htmlFor={`${id}-weight`}>Peso (kg) <span className="font-normal text-ink/60">(opcional)</span></label>
+            <input id={`${id}-weight`} inputMode="decimal" autoComplete="off" placeholder="Ej.: 12,5" value={f.weight} onChange={(e) => onChange({ weight: decimal(e.target.value) })} className={field} />
+          </div>
+          <div>
+            <label className={label} htmlFor={`${id}-breed`}>Raza <span className="font-normal text-ink/60">(opcional)</span></label>
+            <input id={`${id}-breed`} maxLength={60} autoComplete="off" value={f.breed} onChange={set('breed')} className={field} />
+          </div>
         </div>
       </div>
 

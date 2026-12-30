@@ -7,20 +7,22 @@ import DayAppointments from '@/components/admin/DayAppointments';
 import MonthBars from '@/components/admin/MonthBars';
 import { useConfirm } from '@/components/admin/useConfirm';
 import { api, btnPrimary, digits, fmt, MESES, money, monthName, patchCache, peek, shiftMonth, summaryUrl, thousands, todayAR } from '@/lib/adminUi';
+import { EXTRAS, totalOf, type Entry, type Who } from '@/lib/income';
+import type { Worker } from '@/lib/pets';
 
-type Worker = { id: number; name: string; active: boolean };
-type Entry = { day: string; worker_id: number; amount: number };
 type Month = { workers: Worker[]; entries: Entry[]; previous: Entry[]; offWeekdays: number[] };
 
-const sum = (list: Entry[]) => list.reduce((a, e) => a + Number(e.amount), 0);
+const EXTRA_NAMES = { products: 'Productos', transport: 'Traslados' };
+
+const sum = (list: Entry[]) => list.reduce((a, e) => a + totalOf(e), 0);
 const weekday = (d: string) => {
   const t = new Date(`${d}T00:00:00`).toLocaleDateString('es-AR', { weekday: 'long' });
   return t.charAt(0).toUpperCase() + t.slice(1);
 };
 const byDay = (list: Entry[]) => {
   const m: Record<string, number> = {};
-  for (const e of list) m[e.day] = (m[e.day] ?? 0) + Number(e.amount);
-  return m;
+  for (const e of list) m[e.day] = (m[e.day] ?? 0) + totalOf(e);
+  return Object.fromEntries(Object.entries(m).filter(([, n]) => n > 0));
 };
 
 export default function Resumen() {
@@ -33,7 +35,7 @@ export default function Resumen() {
   });
   const [ym, setYm] = useState(thisMonth); // mes del total y los gráficos
   const [day, setDay] = useState(today); // día que se está cargando
-  const [draft, setDraft] = useState<Record<number, string>>({}); // montos escritos y todavía sin guardar
+  const [draft, setDraft] = useState<Partial<Record<Who, string>>>({}); // montos escritos y todavía sin guardar
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState('');
@@ -50,18 +52,20 @@ export default function Resumen() {
   const dayMonth = day.slice(0, 7);
   useEffect(() => { if (dayMonth !== ym) load(dayMonth); }, [load, dayMonth, ym]);
 
-  const marked = useMemo(() => new Set(Object.values(months).flatMap((m) => m.entries.map((e) => e.day))), [months]);
+  const marked = useMemo(() => new Set(Object.values(months).flatMap((m) => m.entries.filter((e) => totalOf(e) > 0).map((e) => e.day))), [months]);
 
   // ----- día -----
   const dm = months[dayMonth];
-  const stored = (id: number) => {
-    const e = dm?.entries.find((x) => x.day === day && x.worker_id === id);
-    return e ? String(Math.round(Number(e.amount))) : '';
-  };
-  const team = dm?.workers.filter((w) => w.active || stored(w.id)) ?? [];
-  const value = (id: number) => draft[id] ?? stored(id);
-  const dirty = team.some((w) => Number(value(w.id)) !== Number(stored(w.id))); // vacío y 0 son lo mismo: no facturó
-  const dayTotal = team.reduce((a, w) => a + Number(value(w.id) || 0), 0);
+  const entry = (who: Who): Entry => dm?.entries.find((x) => x.day === day && x.who === who) ?? { day, who, auto: 0, manual: 0 };
+  const text = (n: number) => (n ? String(Math.round(n)) : '');
+  const stored = (who: Who) => text(totalOf(entry(who)));
+  const value = (who: Who) => draft[who] ?? stored(who);
+  const changed = (who: Who) => Number(value(who)) !== Number(stored(who)); // vacío y 0 son lo mismo: no facturó
+  const team = (dm?.workers ?? []).map((w) => ({ ...w, who: w.id as Who })).filter((w) => w.active || stored(w.who));
+  const extras = EXTRAS.map((k) => ({ who: k as Who, name: EXTRA_NAMES[k] }));
+  const lines = dm ? [...team, ...extras] : [];
+  const dirty = lines.some((l) => changed(l.who));
+  const dayTotal = lines.reduce((a, l) => a + Number(value(l.who) || 0), 0);
 
   async function openDay(d: string) {
     if (d === day) return form.current?.scrollIntoView({ behavior: 'smooth' });
@@ -75,12 +79,12 @@ export default function Resumen() {
   }
   async function save(e: React.FormEvent) {
     e.preventDefault(); setError(''); setBusy(true);
-    const amounts = Object.fromEntries(team.map((w) => [w.id, Number(value(w.id)) || null]));
-    const r = await api('/api/admin/summary', 'PUT', { day, amounts });
+    // Se guarda sólo la diferencia con lo que suman las visitas: las que se carguen después se siguen sumando arriba.
+    const edited = lines.filter((l) => changed(l.who)).map((l) => ({ ...entry(l.who), manual: Number(value(l.who)) - entry(l.who).auto }));
+    const r = await api('/api/admin/summary', 'PUT', { day, manual: Object.fromEntries(edited.map((e) => [e.who, e.manual])) });
     if (r.error !== null) { setBusy(false); return setError(r.error); }
     // Se refleja lo guardado sin volver a pedir el mes. El siguiente también cambia: se compara con éste.
-    const update = (list: Entry[]) => [...list.filter((x) => x.day !== day),
-      ...Object.entries(amounts).flatMap(([id, amount]) => (amount ? [{ day, worker_id: Number(id), amount }] : []))];
+    const update = (list: Entry[]) => [...list.filter((x) => x.day !== day || !edited.some((e) => e.who === x.who)), ...edited];
     const next = shiftMonth(dayMonth, 1);
     const patch = (month: string, fn: (m: Month) => Month) => {
       setMonths((x) => (x[month] ? { ...x, [month]: fn(x[month]) } : x));
@@ -103,8 +107,45 @@ export default function Resumen() {
   const before = sum((mm?.previous ?? []).filter((e) => e.day.slice(8) <= cut));
   const diff = total && before ? Math.round((total / before - 1) * 100) : null;
   const prevName = MESES[Number(shiftMonth(ym, -1).slice(5)) - 1].toLowerCase();
-  const people = (mm?.workers ?? []).map((w) => ({ ...w, total: sum(entries.filter((e) => e.worker_id === w.id)) })).filter((w) => w.active || w.total);
-  const maxPerson = Math.max(1, ...people.map((p) => p.total));
+  const totalFor = (who: Who) => sum(entries.filter((e) => e.who === who));
+  const people = (mm?.workers ?? []).map((w) => ({ who: w.id as Who, name: w.name, active: w.active, total: totalFor(w.id) })).filter((w) => w.active || w.total);
+  const others = EXTRAS.map((k) => ({ who: k as Who, name: EXTRA_NAMES[k], total: totalFor(k) }));
+  const maxLine = Math.max(1, ...[...people, ...others].map((p) => p.total));
+  const monthLabel = MESES[Number(ym.slice(5)) - 1].toLowerCase();
+
+  /** Monto de una persona, o de productos o traslados, en el día elegido. */
+  const line = (l: { who: Who; name: string }) => {
+    const e = entry(l.who), extra = Number(value(l.who)) - e.auto; // lo que queda a mano, con lo que se está escribiendo
+    return (
+      <div key={l.who} className="rounded-2xl border-2 border-rose/30 bg-blush py-3 pl-4 pr-3">
+        <label className="flex items-center gap-2.5">
+          <span className="min-w-0 flex-1 truncate font-semibold">{l.name}</span>
+          <span className="flex w-32 items-center rounded-xl sm:w-40 border-2 border-ink/10 bg-white px-3 focus-within:border-rose">
+            <span aria-hidden className="text-ink/60">$</span>
+            <input inputMode="numeric" autoComplete="off" placeholder="0" value={thousands(value(l.who))}
+              onChange={(ev) => { setSaved(false); setDraft((x) => ({ ...x, [l.who]: digits(ev.target.value) })); }}
+              className="w-full min-w-0 bg-transparent py-2 text-right text-base font-semibold tabular-nums !outline-none" />
+          </span>
+        </label>
+        {e.auto > 0 && (
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 text-sm text-ink/70">
+            <span className="tabular-nums">De las visitas: {money(e.auto)}{Math.round(extra) !== 0 && <> · A mano: {extra > 0 ? '+' : '−'}{money(Math.abs(extra))}</>}</span>
+            {Math.round(extra) !== 0 && <button type="button" onClick={() => { setSaved(false); setDraft((x) => ({ ...x, [l.who]: text(e.auto) })); }} className="py-1 underline">Dejar sólo las visitas</button>}
+          </div>
+        )}
+      </div>
+    );
+  };
+  /** Total del mes de una persona, o de productos o traslados, con su barra. */
+  const bar = (p: { who: Who; name: string; total: number }) => (
+    <div key={p.who}>
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="font-semibold">{p.name}</span>
+        <span className="tabular-nums"><b>{money(p.total)}</b> <span className="text-sm text-ink/70">· {total ? Math.round((p.total / total) * 100) : 0}%</span></span>
+      </div>
+      <div aria-hidden className="mt-1 h-3 rounded-r bg-ink/5"><div className="h-full rounded-r bg-rose" style={{ width: `${(p.total / maxLine) * 100}%` }} /></div>
+    </div>
+  );
 
   const arrow = 'grid h-11 w-11 place-items-center rounded-full bg-white/15 transition hover:bg-white/25 disabled:opacity-30';
 
@@ -152,18 +193,15 @@ export default function Resumen() {
           <div className="space-y-3">
             <h2 className="font-display text-xl font-semibold">Facturado por cada una</h2>
             {!dm && <p className="text-ink/60">Cargando…</p>}
-            {team.map((w) => (
-              <label key={w.id} className="flex items-center gap-2.5 rounded-2xl border-2 border-rose/30 bg-blush py-3 pl-4 pr-3">
-                <span className="min-w-0 flex-1 truncate font-semibold">{w.name}</span>
-                <span className="flex w-32 items-center rounded-xl sm:w-40 border-2 border-ink/10 bg-white px-3 focus-within:border-rose">
-                  <span aria-hidden className="text-ink/60">$</span>
-                  <input inputMode="numeric" autoComplete="off" placeholder="0" value={thousands(value(w.id))}
-                    onChange={(e) => { setSaved(false); setDraft((x) => ({ ...x, [w.id]: digits(e.target.value) })); }}
-                    className="w-full min-w-0 bg-transparent py-2 text-right text-base font-semibold tabular-nums !outline-none" />
-                </span>
-              </label>
-            ))}
+            {team.map(line)}
           </div>
+          {dm && (
+            <div className="space-y-3">
+              <h2 className="font-display text-xl font-semibold">Productos y traslados</h2>
+              {extras.map(line)}
+            </div>
+          )}
+          <p className="text-sm text-ink/70">Las visitas que se guardan en las fichas se suman solas. Si hace falta, podés cambiar cualquier monto.</p>
           <div className="flex items-center justify-between gap-3 rounded-2xl bg-green-100 px-4 py-4 sm:px-5">
             <span className="whitespace-nowrap font-display text-lg font-semibold sm:text-xl">Total del día</span>
             <span className="font-display text-2xl font-extrabold tabular-nums text-green-800 sm:text-3xl">{money(dayTotal)}</span>
@@ -181,16 +219,12 @@ export default function Resumen() {
               <MonthBars key={ym} ym={ym} totals={totals} onOpen={openDay} />
             </div>
             <div className="space-y-3">
-              <h2 className="font-display text-xl font-semibold">Lo que facturó cada una en {MESES[Number(ym.slice(5)) - 1].toLowerCase()}</h2>
-              {people.map((p) => (
-                <div key={p.id}>
-                  <div className="flex items-baseline justify-between gap-3">
-                    <span className="font-semibold">{p.name}</span>
-                    <span className="tabular-nums"><b>{money(p.total)}</b> <span className="text-sm text-ink/70">· {total ? Math.round((p.total / total) * 100) : 0}%</span></span>
-                  </div>
-                  <div aria-hidden className="mt-1 h-3 rounded-r bg-ink/5"><div className="h-full rounded-r bg-rose" style={{ width: `${(p.total / maxPerson) * 100}%` }} /></div>
-                </div>
-              ))}
+              <h2 className="font-display text-xl font-semibold">Lo que facturó cada una en {monthLabel}</h2>
+              {people.map(bar)}
+            </div>
+            <div className="space-y-3">
+              <h2 className="font-display text-xl font-semibold">Productos y traslados en {monthLabel}</h2>
+              {others.map(bar)}
             </div>
           </section>
 
@@ -205,9 +239,9 @@ export default function Resumen() {
                       <b className="text-lg tabular-nums text-green-700">{money(totals[d])}</b>
                     </span>
                     <span className="mt-2 grid grid-cols-3 gap-2 border-t border-ink/10 pt-2 text-sm">
-                      {people.map((p) => {
-                        const e = entries.find((x) => x.day === d && x.worker_id === p.id);
-                        return <span key={p.id}><span className="block text-ink/70">{p.name}</span><span className="font-semibold tabular-nums">{e ? money(e.amount) : '–'}</span></span>;
+                      {[...people, ...others].map((p) => {
+                        const e = entries.find((x) => x.day === d && x.who === p.who);
+                        return <span key={p.who}><span className="block text-ink/70">{p.name}</span><span className="font-semibold tabular-nums">{e && totalOf(e) ? money(totalOf(e)) : '–'}</span></span>;
                       })}
                     </span>
                   </button>

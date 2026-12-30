@@ -15,10 +15,20 @@ export function dayTitle(date: string, today: string) {
   const t = new Date(date + 'T00:00:00').toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
+/** "Próximo turno: 14/1", "Última visita: 20/11" (con el año, si no es el actual) o "Sin visitas". */
+export function lastSeen(p: { next_appt: string | null; last_visit: string | null }) {
+  const [y, m, d] = (p.next_appt ?? p.last_visit ?? '').split('-').map(Number);
+  if (!y) return 'Sin visitas';
+  return p.next_appt ? `Próximo turno: ${d}/${m}` : `Última visita: ${d}/${m}${y === Number(todayAR().slice(0, 4)) ? '' : `/${y}`}`;
+}
 export const money = (n: number) => `$${Number(n).toLocaleString('es-AR', { maximumFractionDigits: 2 })}`;
+
+export const kilos = (n: number) => `${Number(n).toLocaleString('es-AR', { maximumFractionDigits: 2 })} kg`;
 
 /** "15.000" / "$ 15.000,50" -> "15000" (pesos enteros). */
 export const digits = (s: string) => s.split(',')[0].replace(/\D/g, '').slice(0, 8);
+/** Peso mientras se escribe, con coma y hasta dos decimales: "12.5" -> "12,5" */
+export const decimal = (s: string) => /^\d{0,3}(,\d{0,2})?/.exec(s.replace('.', ',').replace(/[^\d,]/g, ''))![0];
 /** "15000" -> "15.000" mientras se escribe. */
 export const thousands = (d: string) => (d ? Number(d).toLocaleString('es-AR', { useGrouping: true }) : '');
 

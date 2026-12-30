@@ -1,15 +1,16 @@
 import { after, NextResponse } from 'next/server';
 import { db } from '@/lib/supabase';
 import { denied } from '@/lib/guard';
-import { addDays, isDate, nowAR } from '@/lib/dates';
-import { isRealDate, isUuid, toAmount } from '@/lib/pets';
+import { addDays, isDate, isTime, nowAR } from '@/lib/dates';
+import { isRealDate, isUuid, petOf, toAmount } from '@/lib/pets';
 import { APPT_FIELDS as FIELDS, expireStale, weekSchedule } from '@/lib/availability';
 
 export const dynamic = 'force-dynamic';
+const VISITS = 'pet_id,visit_date,amount,products,transport,worker:workers(name)'; // para mostrar en cada turno cuánto se cobró y quién lo bañó
 
 /**
- * GET                -> turnos de hoy en adelante, visitas de hoy, días cerrados, horarios, servicios y `firstDate` (el turno más viejo)
- * GET ?day=YYYY-MM-DD -> todos los turnos de ese día
+ * GET                -> turnos de hoy en adelante, visitas de hoy, días y horarios cerrados, horarios, servicios y `firstDate` (el turno más viejo)
+ * GET ?day=YYYY-MM-DD -> todos los turnos de ese día, cada uno con lo que se cobró en su visita
  * GET ?month=YYYY-MM -> historial: turnos ya pasados de ese mes, y las visitas cargadas en las fichas
  */
 export async function GET(req: Request) {
@@ -21,35 +22,44 @@ export async function GET(req: Request) {
   if (month !== null) return history(month);
   after(expireStale); // reservas de la vieja página pública que quedaron sin pagar
   const today = nowAR().date;
-  const [appts, blocked, services, first, week, visits] = await Promise.all([
+  const [appts, blocked, slots, services, first, week, visits] = await Promise.all([
     db().from('appointments').select(FIELDS)
       .gte('appt_date', today).in('status', ['confirmed', 'pending', 'refund_pending'])
       .order('appt_date').order('appt_time'),
     db().from('blocked_days').select('day,reason').gte('day', today).order('day'),
+    db().from('blocked_slots').select('day,slot_time').gte('day', today).order('day').order('slot_time'),
     db().from('services').select('name').eq('active', true).order('sort_order'),
     db().from('appointments').select('appt_date').in('status', ['confirmed', 'refund_pending']).order('appt_date').limit(1),
     weekSchedule(),
-    db().from('pet_visits').select('pet_id,visit_date').gte('visit_date', today),
+    db().from('pet_visits').select(VISITS).gte('visit_date', today).not('pet_id', 'is', null),
   ]);
   if (appts.error) {
     console.error('[admin] ¿ejecutaste sql/turnos_fichas.sql?', appts.error);
     return NextResponse.json({ error: 'No se pudieron cargar los turnos.' }, { status: 500 });
   }
+  if (slots.error) console.error('[admin] ¿ejecutaste sql/horarios_cerrados.sql?', slots.error);
   return NextResponse.json({
-    appointments: appts.data, blocked: blocked.data ?? [], services: (services.data ?? []).map((s) => s.name),
+    appointments: appts.data, blocked: blocked.data ?? [], closedSlots: (slots.data ?? []).map((s) => ({ day: s.day, time: String(s.slot_time).slice(0, 5) })), services: (services.data ?? []).map((s) => s.name),
     visits: visits.data ?? [], ...week, firstDate: first.data?.[0]?.appt_date ?? null,
   });
 }
 
 async function ofDay(day: string | null) {
   if (!isRealDate(day)) return NextResponse.json({ error: 'Fecha inválida' }, { status: 400 });
-  const { data, error } = await db().from('appointments').select(FIELDS)
-    .eq('appt_date', day).in('status', ['confirmed', 'pending', 'refund_pending']).order('appt_time');
-  if (error) {
+  const [appts, visits, pets] = await Promise.all([
+    db().from('appointments').select(FIELDS).eq('appt_date', day).in('status', ['confirmed', 'pending', 'refund_pending']).order('appt_time'),
+    db().from('pet_visits').select(VISITS).eq('visit_date', day).not('pet_id', 'is', null),
+    db().from('pets').select('id,name,owner_name,phone,extra_phones'), // para los turnos que no están vinculados a su ficha
+  ]);
+  const error = appts.error ?? visits.error ?? pets.error;
+  if (error || !appts.data || !visits.data || !pets.data) {
     console.error('[admin day]', error);
     return NextResponse.json({ error: 'No se pudieron cargar los turnos de este día.' }, { status: 500 });
   }
-  return NextResponse.json({ appointments: data });
+  return NextResponse.json({ appointments: appts.data.map((a) => {
+    const id = petOf(a, pets.data);
+    return { ...a, visits: id ? visits.data.filter((v) => v.pet_id === id) : [] };
+  }) });
 }
 
 async function history(month: string) {
@@ -62,7 +72,7 @@ async function history(month: string) {
     db().from('appointments').select(FIELDS)
       .gte('appt_date', from).lt('appt_date', until).in('status', ['confirmed', 'refund_pending'])
       .order('appt_date').order('appt_time'),
-    db().from('pet_visits').select('pet_id,visit_date').gte('visit_date', from).lt('visit_date', until),
+    db().from('pet_visits').select(VISITS).gte('visit_date', from).lt('visit_date', until).not('pet_id', 'is', null),
   ]);
   if (error) {
     console.error('[history]', error);
@@ -87,6 +97,14 @@ export async function POST(req: Request) {
     ({ error } = await db().from('appointments').update({ pet_id: b.petId }).eq('id', b.id));
   } else if (b.action === 'block' && isDate(b.date)) {
     ({ error } = await db().from('blocked_days').upsert({ day: b.date, reason: String(b.reason ?? '').slice(0, 100) || null }));
+  } else if (b.action === 'slots' && isRealDate(b.date) && Array.isArray(b.times) && b.times.length <= 48 && b.times.every(isTime)) {
+    // times: todos los horarios cerrados de ese día. Los que no están se reabren.
+    const times = b.times as string[];
+    if (times.length) ({ error } = await db().from('blocked_slots').upsert(times.map((t) => ({ day: b.date, slot_time: t }))));
+    if (!error) {
+      const rest = db().from('blocked_slots').delete().eq('day', b.date);
+      ({ error } = await (times.length ? rest.not('slot_time', 'in', `(${times.join(',')})`) : rest));
+    }
   } else if (b.action === 'unblock' && isDate(b.date)) {
     ({ error } = await db().from('blocked_days').delete().eq('day', b.date));
   } else {

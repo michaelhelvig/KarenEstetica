@@ -111,7 +111,7 @@ export default function StatusImageMaker() {
           </div>
           <label className="flex items-start gap-2 text-sm">
             <input type="checkbox" checked={strike} onChange={(e) => setStrike(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-rose" />
-            <span>Mostrar los horarios ocupados tachados (si no, sólo aparecen los disponibles)</span>
+            <span>Mostrar tachados los horarios ocupados o cerrados (si no, sólo aparecen los disponibles)</span>
           </label>
 
           {error && <p className="text-sm text-red-600">{error}</p>}

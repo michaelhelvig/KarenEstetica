@@ -9,14 +9,16 @@ import ManualBooking, { type Slot } from '@/components/admin/ManualBooking';
 import MonthCalendar, { type DayInfo } from '@/components/admin/MonthCalendar';
 import PetBadge from '@/components/admin/PetBadge';
 import PetLinkDialog from '@/components/admin/PetLinkDialog';
+import SlotsDialog from '@/components/admin/SlotsDialog';
+import VisitCharge from '@/components/admin/VisitCharge';
 import { useConfirm } from '@/components/admin/useConfirm';
 import StatusImageMaker from '@/components/StatusImageMaker';
 import { api, btnPrimary, dayTitle, fmt, money, patchCache, peek, petUrl, PETS_URL, preload, todayAR, waLink } from '@/lib/adminUi';
-import { isRealDate, petOf, type Appt, type PetSummary } from '@/lib/pets';
+import { isRealDate, petOf, type Appt, type PetSummary, type VisitDay } from '@/lib/pets';
 
-type VisitDay = { pet_id: string; visit_date: string };
 type Blocked = { day: string; reason: string | null };
-type Main = { appointments: Appt[]; blocked: Blocked[]; services: string[]; visits: VisitDay[]; schedule: Slot[][]; offWeekdays: number[]; firstDate: string | null };
+type ClosedSlot = { day: string; time: string };
+type Main = { appointments: Appt[]; blocked: Blocked[]; closedSlots: ClosedSlot[]; services: string[]; visits: VisitDay[]; schedule: Slot[][]; offWeekdays: number[]; firstDate: string | null };
 type History = { appointments: Appt[]; visits: VisitDay[] };
 const MAIN = '/api/admin';
 const historyUrl = (month: string) => `${MAIN}?month=${month}`;
@@ -41,6 +43,7 @@ export default function Calendario() {
   const [error, setError] = useState('');
   const [booking, setBooking] = useState(false); // ventana "Agendar turno"
   const [day, setDay] = useState('');
+  const [closing, setClosing] = useState<string | null>(null); // día al que se le están cerrando horarios
   const [depositOf, setDepositOf] = useState<Appt | null>(null); // turno al que se le está cargando la seña
   const [ask, confirmDialog] = useConfirm();
   const [ym, setYm] = useState(() => todayAR().slice(0, 7));
@@ -107,13 +110,25 @@ export default function Calendario() {
     : { ...x, deposit_amount: amount ?? x.deposit_amount, paid_at: amount === null ? null : new Date().toISOString() }))));
   const reopen = (date: string) => act({ action: 'unblock', date }, () => setBlocked((l) => l.filter((b) => b.day !== date)));
   const closeDay = (date: string) => act({ action: 'block', date }, () => setBlocked((l) => [...l.filter((b) => b.day !== date), { day: date, reason: null }].sort((a, b) => a.day.localeCompare(b.day))));
+  const closeSlots = (date: string, times: string[]) => act({ action: 'slots', date, times }, () => setMain((m) => m && {
+    ...m, closedSlots: [...m.closedSlots.filter((s) => s.day !== date), ...times.map((time) => ({ day: date, time }))].sort((a, b) => (a.day + a.time).localeCompare(b.day + b.time)),
+  }));
 
   const byDate = useMemo(() => {
     const m: Record<string, Appt[]> = {};
     for (const a of [...Object.values(history).flatMap((h) => h.appointments), ...(main?.appointments ?? [])]) (m[a.appt_date] ??= []).push(a);
     return m;
   }, [main, history]);
-  const visited = useMemo(() => new Set([...Object.values(history).flatMap((h) => h.visits), ...(main?.visits ?? [])].map((v) => `${v.pet_id}|${v.visit_date}`)), [main, history]);
+  const visited = useMemo(() => { // visitas cargadas, por ficha y día
+    const m: Record<string, VisitDay[]> = {};
+    for (const v of [...Object.values(history).flatMap((h) => h.visits), ...(main?.visits ?? [])]) (m[`${v.pet_id}|${v.visit_date}`] ??= []).push(v);
+    return m;
+  }, [main, history]);
+  const closed = useMemo(() => { // horarios sueltos cerrados, por día
+    const m: Record<string, string[]> = {};
+    for (const s of main?.closedSlots ?? []) (m[s.day] ??= []).push(s.time);
+    return m;
+  }, [main]);
   const blockedSet = useMemo(() => new Set(main?.blocked.map((b) => b.day)), [main]);
 
   const info: DayInfo = useMemo(() => ({
@@ -125,6 +140,7 @@ export default function Calendario() {
   if (!main) return <p>{error || 'Cargando…'}</p>;
   const { blocked, services, schedule, offWeekdays: off, firstDate } = main;
 
+  const slotsOf = (d: string) => schedule[new Date(`${d}T00:00:00Z`).getUTCDay()] ?? [];
   const dates = sel ? [sel] : Object.keys(byDate).filter((d) => d >= today).sort();
   const selOff = !!sel && off.includes(new Date(`${sel}T00:00:00Z`).getUTCDay());
   const selPast = !!sel && sel < today;
@@ -146,17 +162,19 @@ export default function Calendario() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-display text-2xl font-semibold">{sel ? dayTitle(sel, today) : 'Próximos turnos'}</h2>
           {sel && (
-            <div className="flex gap-2 text-sm">
+            <div className="flex flex-wrap gap-2 text-sm">
               {!selPast && (!selOff || blockedSet.has(sel)) && (
                 <button onClick={() => (blockedSet.has(sel) ? reopen(sel) : closeDay(sel))} className="rounded-lg border-2 border-ink/15 px-3 py-1.5 font-semibold">
                   {blockedSet.has(sel) ? 'Reabrir este día' : 'Cerrar este día'}
                 </button>
               )}
+              {!selPast && !blockedSet.has(sel) && slotsOf(sel).length > 0 && <button onClick={() => setClosing(sel)} className="rounded-lg border-2 border-ink/15 px-3 py-1.5 font-semibold">Cerrar horarios</button>}
               <button onClick={() => setSel(null)} className="rounded-lg px-3 py-1.5 underline">{selPast ? 'Ver próximos turnos' : 'Ver todos'}</button>
             </div>
           )}
         </div>
 
+        {sel && !selPast && !blockedSet.has(sel) && closed[sel] && <p className="rounded-xl bg-ink/5 px-3 py-2 text-sm"><b className="font-semibold">Horarios cerrados:</b> {closed[sel].join(' · ')}</p>}
         {dates.length === 0 && <p className="text-ink/60">Todavía no hay turnos cargados.</p>}
         {sel && !byDate[sel] && <p className="text-ink/60">{selPast ? (history[sel.slice(0, 7)] ? 'No hubo turnos este día.' : 'Cargando…') : blockedSet.has(sel) ? 'Día cerrado.' : selOff ? 'No se trabaja este día. Si hace falta, igual podés agendar un turno.' : 'No hay turnos este día.'}</p>}
 
@@ -166,6 +184,7 @@ export default function Calendario() {
             {byDate[d].map((a) => {
               const petId = petOf(a, pets ?? []);
               const pet = pets?.find((p) => p.id === petId);
+              const visits = (petId && visited[`${petId}|${a.appt_date}`]) || [];
               return (
               <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-white p-4 shadow-sm">
                 <div className="min-w-0 grow basis-full break-words sm:basis-0">
@@ -180,7 +199,8 @@ export default function Calendario() {
                       )}
                     </p>
                   )}
-                  {petId && visited.has(`${petId}|${a.appt_date}`) && <p className="mt-1 flex w-fit items-center gap-1.5 rounded-full bg-green-100 px-2.5 py-0.5 text-sm font-semibold text-green-800">Visita cargada<Icon name="done" className="h-4 w-4" /></p>}
+                  {visits.length > 0 && <p className="mt-1 flex w-fit items-center gap-1.5 rounded-full bg-green-100 px-2.5 py-0.5 text-sm font-semibold text-green-800">Visita cargada<Icon name="done" className="h-4 w-4" /></p>}
+                  {visits.map((v, i) => <VisitCharge key={i} visit={v} />)}
                 </div>
                 <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
                 {pet && <PetBadge behavior={pet.behavior} size={pet.size} />}
@@ -199,10 +219,11 @@ export default function Calendario() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="font-display text-2xl font-semibold">Días cerrados</h2>
+        <h2 className="font-display text-2xl font-semibold">Días y horarios cerrados</h2>
         <form onSubmit={(e) => { e.preventDefault(); if (day) { closeDay(day); setDay(''); } }} className="flex flex-wrap items-end gap-2">
-          <DateField label="Día a cerrar" value={day} min={today} info={info} off={off} onChange={setDay} />
+          <DateField label="Día" value={day} min={today} info={info} off={off} onChange={setDay} />
           <button disabled={!day} className="rounded-xl bg-ink px-4 py-2.5 font-semibold text-white disabled:opacity-50">Cerrar día</button>
+          <button type="button" disabled={!day || blockedSet.has(day) || !slotsOf(day).length} onClick={() => setClosing(day)} className="rounded-xl border-2 border-ink/15 px-4 py-2 font-semibold disabled:opacity-50">Cerrar horarios</button>
         </form>
         <div className="flex flex-wrap gap-2">
           {blocked.map((b) => (
@@ -210,11 +231,20 @@ export default function Calendario() {
               className="inline-flex items-center gap-1.5 rounded-full bg-ink/10 px-3 py-1 text-sm font-semibold text-ink/70">{fmt(b.day)}<Icon name="close" className="h-4 w-4" /></button>
           ))}
         </div>
+        {Object.keys(closed).filter((d) => !blockedSet.has(d)).map((d) => (
+          <button key={d} type="button" onClick={() => setClosing(d)} aria-label={`Cambiar los horarios cerrados del ${fmt(d)}`}
+            className="flex w-full items-center gap-3 rounded-xl bg-white px-4 py-2.5 text-left text-sm shadow-sm sm:w-fit"><span className="min-w-0"><b className="font-semibold">{fmt(d)}</b> · {closed[d].join(' · ')}</span><Icon name="edit" className="ml-auto h-4 w-4 text-ink/60" /></button>
+        ))}
       </section>
 
       <AgendaMessage byDate={byDate} pets={pets} today={today} info={info} off={off} />
       <StatusImageMaker />
       {confirmDialog}
+      {closing && (
+        <SlotsDialog title={dayTitle(closing, today)} slots={slotsOf(closing)} closed={closed[closing] ?? []}
+          count={(s) => (byDate[closing] ?? []).filter((a) => a.status !== 'refund_pending' && a.appt_time.slice(0, 5) >= s.time && a.appt_time.slice(0, 5) < s.end).length}
+          onClose={() => setClosing(null)} onSave={(times) => { closeSlots(closing, times); setDay(''); }} />
+      )}
       {depositOf && (
         <DepositDialog name={`${depositOf.owner_name} (${depositOf.pet_name})`} amount={depositOf.paid_at ? Number(depositOf.deposit_amount) : null}
           onClose={() => setDepositOf(null)} onSave={(amount) => saveDeposit(depositOf, amount)} />
@@ -223,7 +253,7 @@ export default function Calendario() {
       {linking && <PetLinkDialog appt={linking} pets={pets ?? []} onClose={() => setLinking(null)} onLinked={(id) => router.push(`/fichas/${id}`)} />}
 
       {booking && (
-        <ManualBooking initialDate={sel && sel >= today ? sel : today} services={services} schedule={schedule} byDate={byDate} pets={pets} info={info} off={off} onClose={() => setBooking(false)}
+        <ManualBooking initialDate={sel && sel >= today ? sel : today} services={services} schedule={schedule} byDate={byDate} pets={pets} info={info} off={off} closed={closed} onClose={() => setBooking(false)}
           onSaved={(a, warning) => {
             setBooking(false); setError(warning ?? ''); setSel(a.appt_date); setYm(a.appt_date.slice(0, 7));
             version.current++;

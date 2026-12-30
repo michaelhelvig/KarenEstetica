@@ -7,7 +7,7 @@ import { findPet, isRealDate, isUuid, MAX_SEATS, norm, parsePet, toAmount, type 
 
 export const dynamic = 'force-dynamic';
 /** Lo que se puede corregir de una ficha existente al agendar. El nombre del perrito se cambia sólo desde su ficha. */
-const EDITABLE: (keyof PetFields)[] = ['phone', 'extra_phones', 'address', 'transfer_fee', 'size', 'breed', 'behavior'];
+const EDITABLE: (keyof PetFields)[] = ['phone', 'extra_phones', 'address', 'transfer_fee', 'size', 'weight', 'breed', 'behavior'];
 const bad = (error: string, status = 400) => NextResponse.json({ error }, { status });
 
 /**

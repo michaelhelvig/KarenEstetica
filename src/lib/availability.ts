@@ -46,15 +46,18 @@ export async function getSlots(from: string, to: string, config: Config) {
   const result: Record<string, Slot[]> = {};
   if (start > end) return { result, today: now.date, maxDate };
 
-  const [sched, blocked, taken] = await Promise.all([
+  const [sched, blocked, closed, taken] = await Promise.all([
     db().from('schedule').select('weekday,start_time,end_time'),
     db().from('blocked_days').select('day').gte('day', start).lte('day', end),
+    db().from('blocked_slots').select('day,slot_time').gte('day', start).lte('day', end),
     db().from('appointments').select('appt_date,appt_time')
       .in('status', ['pending', 'confirmed']).gte('appt_date', start).lte('appt_date', end),
   ]);
-  if (sched.error || blocked.error || taken.error) throw new Error('Error leyendo disponibilidad');
+  const error = sched.error ?? blocked.error ?? closed.error ?? taken.error;
+  if (error) throw new Error(`Error leyendo disponibilidad (¿ejecutaste sql/horarios_cerrados.sql?): ${error.message}`);
 
   const blockedSet = new Set((blocked.data ?? []).map((b) => b.day as string));
+  const closedSet = new Set((closed.data ?? []).map((c) => `${c.day}|${String(c.slot_time).slice(0, 5)}`));
   const takenBy: Record<string, string[]> = {};
   for (const t of taken.data ?? []) (takenBy[t.appt_date] ??= []).push(String(t.appt_time).slice(0, 5));
 
@@ -65,7 +68,7 @@ export async function getSlots(from: string, to: string, config: Config) {
       for (const { time, end } of dayGrid(ranges)) {
         const tooSoon = d === now.date && toMin(time) < now.minutes + config.min_notice_minutes;
         const busy = (takenBy[d] ?? []).some((x) => x >= time && x < end); // un turno a mano a las 10:30 ocupa el de las 10:00
-        slots.push({ time, free: !tooSoon && !busy });
+        slots.push({ time, free: !tooSoon && !busy && !closedSet.has(`${d}|${time}`) });
       }
     }
     result[d] = slots;

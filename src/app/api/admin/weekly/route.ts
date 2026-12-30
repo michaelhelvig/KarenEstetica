@@ -20,12 +20,18 @@ export async function GET(req: Request) {
     const dates = [1, 2, 3, 4, 5, 6].map((i) => addDays(monday, i)); // martes ... domingo
 
     await expireStale();
-    const [{ result }, blocked, sched] = await Promise.all([
+    const [{ result }, blocked, slots, sched] = await Promise.all([
       loadConfig().then((c) => getSlots(dates[0], dates[5], c)),
       db().from('blocked_days').select('day').gte('day', dates[0]).lte('day', dates[5]),
+      db().from('blocked_slots').select('day').gte('day', dates[0]).lte('day', dates[5]),
       db().from('schedule').select('weekday'),
     ]);
     const blockedSet = new Set((blocked.data ?? []).map((b) => b.day as string));
+    // Con todos sus horarios cerrados, es un día cerrado.
+    for (const d of dates) {
+      const total = (sched.data ?? []).filter((s) => s.weekday === weekdayOf(d)).length;
+      if (total && (slots.data ?? []).filter((s) => s.day === d).length >= total) blockedSet.add(d);
+    }
     const workdays = new Set((sched.data ?? []).map((s) => s.weekday as number));
 
     const days = dates

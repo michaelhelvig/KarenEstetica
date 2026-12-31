@@ -5,10 +5,12 @@ import { useRouter } from 'next/navigation';
 import AgendaMessage from '@/components/admin/AgendaMessage';
 import DateField from '@/components/admin/DateField';
 import DepositDialog from '@/components/admin/DepositDialog';
-import ManualBooking, { type Slot } from '@/components/admin/ManualBooking';
+import EditAppointment from '@/components/admin/EditAppointment';
+import ManualBooking from '@/components/admin/ManualBooking';
 import MonthCalendar, { type DayInfo } from '@/components/admin/MonthCalendar';
 import PetBadge from '@/components/admin/PetBadge';
 import PetLinkDialog from '@/components/admin/PetLinkDialog';
+import type { Slot } from '@/components/admin/SlotField';
 import SlotsDialog from '@/components/admin/SlotsDialog';
 import VisitCharge from '@/components/admin/VisitCharge';
 import { useConfirm } from '@/components/admin/useConfirm';
@@ -45,6 +47,7 @@ export default function Calendario() {
   const [day, setDay] = useState('');
   const [closing, setClosing] = useState<string | null>(null); // día al que se le están cerrando horarios
   const [depositOf, setDepositOf] = useState<Appt | null>(null); // turno al que se le está cargando la seña
+  const [editing, setEditing] = useState<Appt | null>(null); // turno que se está corrigiendo
   const [ask, confirmDialog] = useConfirm();
   const [ym, setYm] = useState(() => todayAR().slice(0, 7));
   const [sel, setSel] = useState<string | null>(null); // día elegido en el calendario (null = ver todos)
@@ -208,6 +211,10 @@ export default function Calendario() {
                   <button type="button" onPointerDown={() => petId && preload(petUrl(petId))} onClick={() => (petId ? router.push(`/fichas/${petId}`) : setLinking(a))}
                     className="inline-flex items-center gap-1.5 rounded-lg border-2 border-transparent bg-rose-soft px-3 py-1.5 text-sm font-semibold transition hover:bg-rose/30"><Icon name="paw" className="h-4 w-4" />{petId ? 'Ver ficha' : 'Buscar ficha'}</button>
                 )}
+                {a.status === 'confirmed' && (
+                  <button type="button" onClick={() => setEditing(a)} aria-label={`Editar el turno de ${a.owner_name}`}
+                    className="inline-flex items-center gap-1.5 rounded-lg border-2 border-ink/15 px-3 py-1.5 text-sm font-semibold"><Icon name="edit" className="h-4 w-4" />Editar turno</button>
+                )}
                 {a.appt_date >= today && <button onClick={async () => { if (await ask({ title: `¿Cancelar el turno de ${a.owner_name}?`, text: `Es para ${a.pet_name}, el ${fmt(a.appt_date)} a las ${a.appt_time.slice(0, 5)}.`, yes: 'Sí, cancelar' })) cancel(a); }}
                   className="rounded-lg border-2 border-red-300 px-3 py-1.5 text-sm font-semibold text-red-700">Cancelar</button>}
                 </div>
@@ -250,6 +257,16 @@ export default function Calendario() {
           onClose={() => setDepositOf(null)} onSave={(amount) => saveDeposit(depositOf, amount)} />
       )}
 
+      {editing && (
+        <EditAppointment appt={editing} services={services} schedule={schedule} byDate={byDate} info={info} off={off} closed={closed} onClose={() => setEditing(null)}
+          onSaved={(a) => {
+            setEditing(null); setError('');
+            if (sel && a.appt_date !== sel) { setSel(a.appt_date); setYm(a.appt_date.slice(0, 7)); } // se movió de día: se muestra dónde quedó
+            version.current++;
+            setAppts((l) => l.map((x) => (x.id === a.id ? a : x)).sort((x, y) => (x.appt_date + x.appt_time).localeCompare(y.appt_date + y.appt_time)));
+            load(); loadPast(ym);
+          }} />
+      )}
       {linking && <PetLinkDialog appt={linking} pets={pets ?? []} onClose={() => setLinking(null)} onLinked={(id) => router.push(`/fichas/${id}`)} />}
 
       {booking && (

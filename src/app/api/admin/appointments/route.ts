@@ -91,3 +91,46 @@ export async function POST(req: Request) {
     return bad('No se pudo agendar el turno. Probá de nuevo.', 500);
   }
 }
+
+/** PATCH { id, service, date, time } -> corrige un turno ya agendado, sin tocar la seña ni la ficha. Si el día ya pasó, sólo cambia el servicio. */
+export async function PATCH(req: Request) {
+  const no = await denied(); if (no) return no;
+  const b = await req.json().catch(() => null);
+  const service = String(b?.service ?? '').trim().slice(0, 80) || null;
+  const { id, date, time } = b ?? {};
+  if (!isUuid(id)) return bad('Turno inválido.');
+  if (!isRealDate(date)) return bad('Elegí una fecha.');
+  if (!isTime(time) || time > '23:59' || time.slice(3) > '59') return bad('Elegí un horario.');
+
+  try {
+    const gone = () => bad('Ese turno ya no está agendado. Puede que se haya cancelado.', 404);
+    const { data: old, error: failed } = await db().from('appointments').select('pet_name,owner_name,appt_date,appt_time').eq('id', id).eq('status', 'confirmed').maybeSingle();
+    if (failed) throw failed;
+    if (!old) return gone();
+    const save = (fields: object) => db().from('appointments').update({ service, ...fields }).eq('id', id).eq('status', 'confirmed').select(APPT_FIELDS).maybeSingle();
+
+    let result;
+    if (date === old.appt_date && time === old.appt_time.slice(0, 5)) result = await save({});
+    else {
+      const today = nowAR().date;
+      if (old.appt_date < today) return bad('Ese turno ya pasó: sólo se puede cambiar el servicio.');
+      if (date < today) return bad('Elegí una fecha de hoy en adelante.');
+      await expireStale();
+      const { data: there, error } = await db().from('appointments').select('pet_name,owner_name')
+        .eq('appt_date', date).eq('appt_time', time).in('status', ['pending', 'confirmed']);
+      if (error) throw error;
+      if (there.some((a) => norm(a.pet_name) === norm(old.pet_name) && norm(a.owner_name) === norm(old.owner_name))) return bad(`${old.pet_name} ya tiene turno en ese horario.`, 409);
+      // Va en el primer lugar libre de ese horario: la base no deja repetirlo.
+      for (let seat = 1; seat <= MAX_SEATS; seat++) {
+        result = await save({ appt_date: date, appt_time: time, seat });
+        if (result.error?.code !== '23505') break;
+      }
+      if (result?.error?.code === '23505') return bad(`Ya hay ${MAX_SEATS} turnos en ese horario. Elegí otro.`, 409);
+    }
+    if (result?.error) throw result.error;
+    return result?.data ? NextResponse.json({ appointment: result.data }) : gone();
+  } catch (e) {
+    console.error('[admin appointments] editar', e);
+    return bad('No se pudo guardar el cambio. Probá de nuevo.', 500);
+  }
+}

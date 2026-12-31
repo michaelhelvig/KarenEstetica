@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { btnGhost, btnPrimary } from '@/lib/adminUi';
-import type { Slot } from './ManualBooking';
+import type { Slot } from './SlotField';
 
 /** Cartel para cerrar horarios sueltos de un día. `closed`: los que ya están cerrados. `count`: cuántos turnos hay en cada uno. */
 export default function SlotsDialog({ title, slots, closed, count, onSave, onClose }: {

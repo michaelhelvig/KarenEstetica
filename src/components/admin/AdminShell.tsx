@@ -7,6 +7,7 @@ import InstallButton from '@/components/InstallButton';
 import PushToggle from '@/components/PushToggle';
 import { SubscriptionBlocked, SubscriptionNotice, useSubscription } from '@/components/admin/Subscription';
 import { api, btnPrimary, PETS_URL, preload, summaryUrl, todayAR, UNAUTHORIZED } from '@/lib/adminUi';
+import { useBackClose } from '@/lib/useBackClose';
 
 // Para sumar una sección nueva al panel: agregarla acá y crear su carpeta en src/app/(panel).
 const SECTIONS: { href: string; icon: IconName; label: string }[] = [
@@ -29,6 +30,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
     return () => window.removeEventListener(UNAUTHORIZED, toLogin);
   }, []);
   useEffect(() => { setOpen(false); }, [path]);
+  useBackClose(open, () => setOpen(false));
   // Con la pantalla ya abierta, se traen las otras secciones para que entrar en ellas sea inmediato.
   const onLogin = path === '/login';
   const { sub, refresh } = useSubscription(!onLogin);

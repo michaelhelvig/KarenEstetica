@@ -10,6 +10,7 @@ import VisitForm from '@/components/admin/VisitForm';
 import VisitPrices from '@/components/admin/VisitPrices';
 import { useConfirm } from '@/components/admin/useConfirm';
 import { api, btnGhost, fmt, kilos, money, patchCache, peek, petUrl, PETS_URL, preload, waLink } from '@/lib/adminUi';
+import { useBackClose } from '@/lib/useBackClose';
 import { byOwner, photoUrl, visitThumbUrl, visitTotal, type Pet, type PetSummary, type Visit, type Worker } from '@/lib/pets';
 
 type Data = { pet: Pet; visits: Visit[]; workers: Worker[] }; // visits: de la más nueva a la más vieja
@@ -32,6 +33,9 @@ export default function Ficha() {
     if (r.data) setD(r.data); else setError(r.error);
   }, [url]);
   useEffect(() => { load(); }, [load]);
+  // Se recarga también al volver: puede haberse guardado algo aunque la foto haya fallado.
+  const stopEditing = async () => { await load(); setEditing(false); };
+  useBackClose(editing, stopEditing);
   // Se vuelve a pedir con cada cambio de la ficha: al corregir el dueño o el celular pueden juntarse o separarse.
   const owner = d && JSON.stringify([d.pet.name, d.pet.owner_name, d.pet.phone, d.pet.extra_phones]);
   useEffect(() => { if (owner) api<{ pets: PetSummary[] }>(PETS_URL).then((r) => { if (r.data) setPets(r.data.pets); }); }, [owner]);
@@ -55,8 +59,7 @@ export default function Ficha() {
   if (editing) return (
     <div className="space-y-5">
       <h1 className="font-display text-3xl font-extrabold">Editar ficha de {pet.name}</h1>
-      {/* Se recarga también al volver: puede haberse guardado algo aunque la foto haya fallado. */}
-      <PetForm pet={pet} onSaved={async () => { await load(); setEditing(false); }} onCancel={async () => { await load(); setEditing(false); }} />
+      <PetForm pet={pet} onSaved={stopEditing} onCancel={stopEditing} />
     </div>
   );
 

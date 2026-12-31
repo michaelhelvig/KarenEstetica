@@ -59,7 +59,8 @@ export default function Calendario() {
     const d = new URLSearchParams(window.location.search).get('dia');
     if (isRealDate(d)) { setSel(d); setYm(d.slice(0, 7)); scrollToDay.current = true; }
   }, []);
-  useEffect(() => { window.history.replaceState(null, '', sel ? `/?dia=${sel}` : '/'); }, [sel]);
+  // Sólo al elegir, nunca al cargar: antes de que Next termine de arrancar, tocar el historial borra lo que usa para volver atrás.
+  const choose = (d: string | null) => { setSel(d); window.history.replaceState(null, '', d ? `/?dia=${d}` : '/'); };
   const ready = !!main;
   useEffect(() => { if (ready && scrollToDay.current) { scrollToDay.current = false; dayList.current?.scrollIntoView(); } }, [ready, sel]);
   const loadPets = useCallback(() => api<{ pets: PetSummary[] }>(PETS_URL).then((r) => (r.data ? setPets(r.data.pets) : setError(r.error))), []);
@@ -158,7 +159,7 @@ export default function Calendario() {
       {error && <p role="alert" className="rounded-lg bg-red-100 px-3 py-2 text-sm text-red-800">{error}</p>}
 
       <section className="rounded-3xl bg-white p-4 shadow-sm sm:p-6">
-        <MonthCalendar ym={ym} onYm={setYm} value={sel} onSelect={(d) => setSel(sel === d ? null : d)} info={info} off={off} firstMonth={firstDate && firstDate.slice(0, 7) < thisMonth ? firstDate.slice(0, 7) : thisMonth} />
+        <MonthCalendar ym={ym} onYm={setYm} value={sel} onSelect={(d) => choose(sel === d ? null : d)} info={info} off={off} firstMonth={firstDate && firstDate.slice(0, 7) < thisMonth ? firstDate.slice(0, 7) : thisMonth} />
       </section>
 
       <section ref={dayList} className="scroll-mt-20 space-y-5">
@@ -172,7 +173,7 @@ export default function Calendario() {
                 </button>
               )}
               {!selPast && !blockedSet.has(sel) && slotsOf(sel).length > 0 && <button onClick={() => setClosing(sel)} className="rounded-lg border-2 border-ink/15 px-3 py-1.5 font-semibold">Cerrar horarios</button>}
-              <button onClick={() => setSel(null)} className="rounded-lg px-3 py-1.5 underline">{selPast ? 'Ver próximos turnos' : 'Ver todos'}</button>
+              <button onClick={() => choose(null)} className="rounded-lg px-3 py-1.5 underline">{selPast ? 'Ver próximos turnos' : 'Ver todos'}</button>
             </div>
           )}
         </div>
@@ -261,7 +262,7 @@ export default function Calendario() {
         <EditAppointment appt={editing} services={services} schedule={schedule} byDate={byDate} info={info} off={off} closed={closed} onClose={() => setEditing(null)}
           onSaved={(a) => {
             setEditing(null); setError('');
-            if (sel && a.appt_date !== sel) { setSel(a.appt_date); setYm(a.appt_date.slice(0, 7)); } // se movió de día: se muestra dónde quedó
+            if (sel && a.appt_date !== sel) { choose(a.appt_date); setYm(a.appt_date.slice(0, 7)); } // se movió de día: se muestra dónde quedó
             version.current++;
             setAppts((l) => l.map((x) => (x.id === a.id ? a : x)).sort((x, y) => (x.appt_date + x.appt_time).localeCompare(y.appt_date + y.appt_time)));
             load(); loadPast(ym);
@@ -272,7 +273,7 @@ export default function Calendario() {
       {booking && (
         <ManualBooking initialDate={sel && sel >= today ? sel : today} services={services} schedule={schedule} byDate={byDate} pets={pets} info={info} off={off} closed={closed} onClose={() => setBooking(false)}
           onSaved={(a, warning) => {
-            setBooking(false); setError(warning ?? ''); setSel(a.appt_date); setYm(a.appt_date.slice(0, 7));
+            setBooking(false); setError(warning ?? ''); choose(a.appt_date); setYm(a.appt_date.slice(0, 7));
             version.current++;
             setMain((m) => m && { ...m, appointments: [...m.appointments, a].sort((x, y) => (x.appt_date + x.appt_time).localeCompare(y.appt_date + y.appt_time)) });
             load(); loadPets(); // la ficha nueva, o con datos nuevos

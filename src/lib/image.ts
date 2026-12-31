@@ -24,6 +24,40 @@ export async function compress(img: HTMLImageElement, area: { x: number; y: numb
   return blob;
 }
 
+/** Si el navegador sabe abrir esa imagen. */
+function opens(blob: Blob) {
+  const url = URL.createObjectURL(blob);
+  const img = new Image();
+  return new Promise<boolean>((done) => {
+    img.onload = () => done(true);
+    img.onerror = () => done(false);
+    img.src = url;
+  }).finally(() => URL.revokeObjectURL(url));
+}
+
+/**
+ * Deja la foto elegida en un formato que el navegador pueda abrir.
+ * Muchos Samsung y iPhone guardan en HEIC ("alta eficiencia"), que Chrome no abre: esas se pasan a JPEG en el mismo celular.
+ * El conversor pesa unos 3 MB, así que se baja sólo cuando aparece una. Lanza un error con el texto para mostrar.
+ */
+export async function readable(file: File): Promise<Blob> {
+  if (await opens(file)) return file;
+  const mb = `${(file.size / 1024 / 1024).toFixed(1).replace('.', ',')} MB`;
+  const kind = file.name.match(/\.(\w{1,5})$/)?.[1] ?? (file.type.replace('image/', '') || 'desconocido');
+  const capture = 'Hacele una captura de pantalla y subí la captura.';
+  let bytes: ArrayBuffer;
+  try { bytes = await file.arrayBuffer(); } catch { throw new Error(`El celular no nos dejó leer esa foto (${kind}, ${mb}). ${capture}`); }
+  const copy = new Blob([bytes]);
+  try {
+    if (new TextDecoder().decode(bytes.slice(4, 8)) === 'ftyp') { // así empiezan los HEIC, se llame como se llame el archivo
+      const { heicTo } = await import('heic-to/next');
+      return await heicTo({ blob: copy, type: 'image/jpeg', quality: 0.92 });
+    }
+    if (await opens(copy)) return copy;
+  } catch (e) { console.error('[foto]', e); }
+  throw new Error(`No pudimos abrir esa foto (${kind}, ${mb}). ${capture}`);
+}
+
 /** Comprime una foto entera, sin recortarla. */
 export async function compressFull(src: string) {
   const img = new Image();

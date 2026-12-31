@@ -2,7 +2,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import Icon from '@/components/Icon';
 import { api, btnGhost, btnPrimary, digits, input, label, money, thousands, todayAR } from '@/lib/adminUi';
-import { compressFull } from '@/lib/image';
+import { compressFull, readable } from '@/lib/image';
 import { visitThumbUrl, visitTotal, type Visit, type Worker } from '@/lib/pets';
 import Cropper from './Cropper';
 import DateField from './DateField';
@@ -25,6 +25,7 @@ export default function VisitForm({ url, workers, fee, visit, onSaved, onCancel 
   const [photo, setPhoto] = useState<Photo | null>(null); // foto nueva, todavía sin subir
   const [old, setOld] = useState(visit && visitThumbUrl(visit)); // la que ya tenía la visita; se vacía al quitarla
   const [cropping, setCropping] = useState<string | null>(null);
+  const [opening, setOpening] = useState(false); // abriendo la foto recién elegida: si hay que convertirla, tarda
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const file = useRef<HTMLInputElement>(null);
@@ -34,6 +35,11 @@ export default function VisitForm({ url, workers, fee, visit, onSaved, onCancel 
   useEffect(() => () => { if (cropping) URL.revokeObjectURL(cropping); }, [cropping]);
 
   const unreadable = () => { setCropping(null); setError('No pudimos abrir esa foto. Probá con otra, en JPG o PNG.'); };
+  async function choose(f: File) {
+    setError(''); setOpening(true);
+    try { setCropping(URL.createObjectURL(await readable(f))); } catch (e) { setError((e as Error).message); }
+    setOpening(false);
+  }
   async function cropped(profile: Blob) {
     try {
       const full = await compressFull(cropping!);
@@ -98,15 +104,15 @@ export default function VisitForm({ url, workers, fee, visit, onSaved, onCancel 
           <div className="flex flex-wrap items-center gap-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {shown && <img src={shown} alt={photo ? 'Foto elegida' : 'Foto de la visita'} className="h-20 w-20 rounded-xl object-cover" />}
-            <button type="button" onClick={() => file.current?.click()} className={`${btnGhost} inline-flex items-center gap-2`}><Icon name="camera" />{shown ? 'Cambiar foto' : 'Agregar foto'}</button>
+            <button type="button" disabled={opening} onClick={() => file.current?.click()} className={`${btnGhost} inline-flex items-center gap-2`}><Icon name="camera" />{opening ? 'Abriendo foto…' : shown ? 'Cambiar foto' : 'Agregar foto'}</button>
             {shown && <button type="button" onClick={() => { setPhoto(null); setOld(undefined); }} className="py-1 text-sm underline">Quitar</button>}
           </div>
           {photo && <p className="mt-2 text-sm text-ink/70">También va a ser la foto de perfil, si es la visita más reciente.</p>}
           <input ref={file} type="file" accept="image/*" aria-label="Foto de la visita" tabIndex={-1} className="sr-only"
-            onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) { setError(''); setCropping(URL.createObjectURL(f)); } }} />
+            onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) choose(f); }} />
         </div>
         {error && <p role="alert" className="w-full rounded-lg bg-red-100 px-3 py-2 text-sm text-red-800">{error}</p>}
-        <button disabled={busy} className={btnPrimary}>{busy ? 'Guardando…' : visit ? 'Guardar' : 'Agregar visita'}</button>
+        <button disabled={busy || opening} className={btnPrimary}>{busy ? 'Guardando…' : visit ? 'Guardar' : 'Agregar visita'}</button>
         {onCancel && <button type="button" disabled={busy} onClick={onCancel} className={btnGhost}>Cancelar</button>}
       </form>
       {cropping && <Cropper src={cropping} title="Encuadrar para el perfil" onCancel={() => setCropping(null)} onDone={cropped} onError={unreadable} />}
